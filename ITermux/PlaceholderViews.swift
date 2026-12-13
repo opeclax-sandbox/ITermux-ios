@@ -10,7 +10,7 @@ struct ConnectionsView: View {
                     Label("Private keys in iOS Keychain", systemImage: "key.horizontal")
                 }
                 Section {
-                    Text("The SSH transport adapter is not connected yet. Host-key verification, authentication and PTY lifecycle must be implemented before remote connections can be enabled.")
+                    Text("SSH host-key fingerprinting and device-only Keychain pin storage are implemented in the core. The connection screen remains disabled until the Citadel transport, explicit trust-confirmation UI, authentication and PTY lifecycle are connected and tested.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
