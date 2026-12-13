@@ -13,6 +13,7 @@ struct ConnectionsView: View {
     @State private var challengeTitle = "Verify server identity"
     @State private var challengeMessage = ""
     @State private var pendingHost: SSHHost?
+    @State private var sftpClient: CitadelSFTPClient?
     @State private var transport = CitadelSSHTransport()
 
     private var host: SSHHost {
@@ -60,6 +61,7 @@ struct ConnectionsView: View {
                     Button("Disconnect", role: .destructive) {
                         Task {
                             await transport.disconnect()
+                            sftpClient = nil
                             status = "Disconnected"
                         }
                     }
@@ -81,7 +83,15 @@ struct ConnectionsView: View {
                 }
 
                 Section("PTY and SFTP") {
-                    Label("SFTP adapter is available after SSH authentication", systemImage: "folder")
+                    if let sftpClient {
+                        NavigationLink {
+                            SFTPBrowserView(client: sftpClient)
+                        } label: {
+                            Label("Browse remote files (SFTP)", systemImage: "folder")
+                        }
+                    } else {
+                        Label("Connect to enable remote SFTP browsing", systemImage: "folder")
+                    }
                     Label("Interactive iOS PTY is still under implementation", systemImage: "terminal")
                 }
             }
@@ -113,7 +123,8 @@ struct ConnectionsView: View {
             try selectedHost.validate()
             try SSHKeychainStore().save(secret: Data(password.utf8), for: selectedHost.credentialIdentifier)
             try await transport.connect(to: selectedHost, privateKey: nil)
-            status = "SSH authenticated. SFTP can now be opened."
+            sftpClient = try await transport.openSFTPClient()
+            status = "SSH authenticated. SFTP is ready."
         } catch {
             if let challenge = await transport.pendingHostKeyChallenge() {
                 pendingHost = host
@@ -144,7 +155,8 @@ struct ConnectionsView: View {
         do {
             try await transport.trustPendingHostKey(for: selectedHost)
             try await transport.connect(to: selectedHost, privateKey: nil)
-            status = "SSH authenticated. Host fingerprint pinned."
+            sftpClient = try await transport.openSFTPClient()
+            status = "SSH authenticated. Host fingerprint pinned; SFTP is ready."
             pendingHost = nil
         } catch {
             status = "Reconnect failed: \(error.localizedDescription)"
