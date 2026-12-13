@@ -18,6 +18,9 @@ public struct SwiftTermSurface: UIViewRepresentable {
     public func makeUIView(context: Context) -> SwiftTerm.TerminalView {
         let view = SwiftTerm.TerminalView(frame: .zero)
         view.backgroundColor = .black
+        // Native iOS long-press/drag selection, Copy/Select All context menu,
+        // and the system pasteboard are provided by SwiftTerm's UIKit view.
+        view.copyOnSelect = .clipboard
         context.coordinator.render(lines, into: view)
         return view
     }
