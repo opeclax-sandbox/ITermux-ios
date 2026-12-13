@@ -1,4 +1,5 @@
 import Combine
+import Darwin
 import Foundation
 import ITermuxPTY
 
@@ -70,6 +71,9 @@ final class PTYSession: ObservableObject {
             }
             Task { @MainActor [weak self] in
                 guard let self, self.childPID == pid else { return }
+                Darwin.close(fd)
+                var status: Int32 = 0
+                _ = waitpid(pid, &status, WNOHANG)
                 self.masterFD = -1; self.childPID = 0; self.isRunning = false
                 self.append("\r\n[Shell process exited]\r\n")
             }
@@ -78,8 +82,5 @@ final class PTYSession: ObservableObject {
     private func append(_ text: String) {
         output.append(text)
         if output.count > 200_000 { output = String(output.suffix(160_000)) }
-    }
-    deinit {
-        if masterFD >= 0 { itermux_pty_close(masterFD, childPID) }
     }
 }
