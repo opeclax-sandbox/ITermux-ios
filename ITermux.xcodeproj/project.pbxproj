@@ -44,7 +44,7 @@
 /* Begin PBXNativeTarget section */
         E10000000000000000000001 /* ITermux */ = {
             isa = PBXNativeTarget;
-            buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXNativeTarget "ITermux" */;
+            buildConfigurationList = F40000000000000000000001 /* Build configuration list for PBXNativeTarget "ITermux" */;
             buildPhases = (C20000000000000000000001 /* Sources */, C10000000000000000000001 /* Frameworks */, C30000000000000000000001 /* Resources */,);
             buildRules = ();
             dependencies = ();
@@ -60,7 +60,7 @@
         E20000000000000000000001 /* Project object */ = {
             isa = PBXProject;
             attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; };
-            buildConfigurationList = F20000000000000000000001 /* Build configuration list for PBXProject */;
+            buildConfigurationList = F40000000000000000000002 /* Build configuration list for PBXProject */;
             compatibilityVersion = "Xcode 14.0";
             developmentRegion = en;
             hasScannedForEncodings = 0;
@@ -121,6 +121,26 @@
             };
             name = Release;
         };
+        F30000000000000000000003 /* Project Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 6.0;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            };
+            name = Debug;
+        };
+        F30000000000000000000004 /* Project Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 6.0;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            };
+            name = Release;
+        };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -133,6 +153,12 @@
         F40000000000000000000002 /* Build configuration list for PBXProject "ITermux" */ = {
             isa = XCConfigurationList;
             buildConfigurations = (F30000000000000000000001, F30000000000000000000002,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        F40000000000000000000002 /* Build configuration list for PBXProject "ITermux" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (F30000000000000000000003, F30000000000000000000004,);
             defaultConfigurationIsVisible = 0;
             defaultConfigurationName = Release;
         };
