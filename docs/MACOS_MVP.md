@@ -3,7 +3,7 @@
 ## Architecture
 
 - **Shared engine:** the existing `ITermuxCore` Swift package remains the source of truth for `TerminalEngine`, `LocalRuntime`, command parsing, command results and sandboxed filesystem behavior.
-- **Platform UI:** `Sources/ITermuxMacOS` is a separate SwiftUI desktop executable. It does not duplicate terminal command execution logic.
+- **Platform UI:** `macOS/Sources/ITermuxMacOS` is a separate SwiftUI desktop executable. It does not duplicate terminal command execution logic.
 - **Platform boundary:** iOS continues to use its existing app target and views. macOS gets a native `NavigationSplitView`, toolbar, keyboard commands, Settings scene and resizable desktop window.
 
 ## Current MVP slice
@@ -24,6 +24,7 @@ On macOS 14+ with Xcode 16 / Swift 6:
 
 ```sh
 swift test
+swift build --package-path macOS --product ITermuxMacOS
 ./script/build_and_run.sh
 ./script/build_and_run.sh --verify
 ```
