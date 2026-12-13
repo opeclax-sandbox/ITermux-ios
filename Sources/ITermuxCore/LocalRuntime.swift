@@ -107,11 +107,11 @@ public final class LocalRuntime {
             throw RuntimeError.operationFailed("an item with this name already exists")
         }
         try fileManager.moveItem(at: source, to: destination)
-        if currentDirectory == source || currentDirectory.path.hasPrefix(source.path + "/") {
-            currentDirectory = destination.appendingPathComponent(
-                String(currentDirectory.path.dropFirst(source.path.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/")),
-                isDirectory: true
-            )
+        if currentDirectory == source {
+            currentDirectory = destination
+        } else if currentDirectory.path.hasPrefix(source.path + "/") {
+            let suffix = String(currentDirectory.path.dropFirst(source.path.count + 1))
+            currentDirectory = destination.appendingPathComponent(suffix, isDirectory: true)
         }
     }
 

@@ -136,7 +136,7 @@ struct FilesView: View {
     private var relativePath: String {
         let root = engine.runtime.rootURL.path
         let path = currentDirectory.path
-        return path == root ? "/" : "/" + path.dropFirst(root.count + 1)
+        return path == root ? "/" : "/" + String(path.dropFirst(root.count + 1))
     }
 
     private var nameAlertPresented: Binding<Bool> {
