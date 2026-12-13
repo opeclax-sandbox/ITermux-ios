@@ -20,25 +20,9 @@ struct TerminalView: View {
             .padding(.vertical, 12)
             .background(Color(uiColor: .secondarySystemBackground))
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 5) {
-                        ForEach(engine.lines) { line in
-                            Text(line.text.isEmpty ? " " : line.text)
-                                .font(.system(size: 13, weight: .regular, design: .monospaced))
-                                .foregroundStyle(color(for: line.kind))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(line.id)
-                        }
-                    }
-                    .padding(12)
-                }
-                .onChange(of: engine.lines.count) { _, _ in
-                    if let last = engine.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
-                }
-            }
-            .background(Color.black)
+            SwiftTermSurface(lines: engine.lines)
+                .background(Color.black)
+                .accessibilityLabel("Terminal emulator output")
 
             HStack(spacing: 8) {
                 Text("›").font(.system(.title2, design: .monospaced, weight: .bold)).foregroundStyle(.green)
