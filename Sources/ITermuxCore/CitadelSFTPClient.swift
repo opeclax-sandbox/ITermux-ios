@@ -67,7 +67,7 @@ public actor CitadelSFTPClient: ITermuxCore.SFTPClient {
         let sftp = try await sshClient.openSFTP()
         do {
             let names = try await sftp.listDirectory(atPath: path)
-            let entries = names.compactMap { item -> SFTPEntry? in
+            let entries = names.flatMap(\.components).compactMap { item -> SFTPEntry? in
                 let name = item.filename
                 guard name != ".", name != ".." else { return nil }
                 let permissions = item.attributes.permissions
@@ -94,7 +94,7 @@ public actor CitadelSFTPClient: ITermuxCore.SFTPClient {
 
         let sftp = try await sshClient.openSFTP()
         do {
-            try await sftp.withFile(filePath: remotePath, flags: [.write, .forceCreate]) { remoteFile in
+            try await sftp.withFile(filePath: remotePath, flags: [.write, .create, .truncate]) { remoteFile in
                 var offset: UInt64 = 0
                 while true {
                     let data = try await source.nextChunk(maximumSize: self.chunkSize)
