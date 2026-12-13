@@ -1,0 +1,104 @@
+name: Darling Runtime Smoke Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [itermux/darling-github-actions]
+    paths:
+      - ".github/workflows/darling-runtime.yml"
+      - "docs/DARLING_RUNTIME.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/darling-runtime.yml"
+      - "docs/DARLING_RUNTIME.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darling-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  darling-smoke-test:
+    name: Ubuntu 24.04 AMD64 / Darling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check host requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          {
+            echo "=== OS ==="
+            cat /etc/os-release
+            echo "=== ARCH ==="
+            uname -m
+            echo "=== KERNEL ==="
+            uname -r
+            echo "=== FUSE ==="
+            ls -l /dev/fuse || true
+            echo "=== CPU SSE3 ==="
+            grep -qw sse3 /proc/cpuinfo
+          } | tee artifacts/host-info.txt
+
+          test "$(uname -m)" = "x86_64"
+          . /etc/os-release
+          test "${VERSION_ID}" = "24.04"
+
+          if ! dpkg --compare-versions "$(uname -r | cut -d- -f1)" ge "5.0"; then
+            echo "::error::Darling requires Linux kernel 5.0 or newer."
+            exit 1
+          fi
+
+          sudo modprobe fuse || true
+          if [[ ! -c /dev/fuse ]]; then
+            echo "::error::The runner does not expose /dev/fuse; Darling cannot run here."
+            exit 1
+          fi
+
+      - name: Download official Darling Ubuntu packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl jq unzip
+          release_json="$(curl -fsSL https://api.github.com/repos/darlinghq/darling/releases/latest)"
+          asset_url="$(jq -r '.assets[] | select((.name | startswith("debs_")) and (.name | endswith(".zip"))) | .browser_download_url' <<< "$release_json" | head -n1)"
+          if [[ -z "$asset_url" || "$asset_url" == "null" ]]; then
+            echo "::error::The latest official Darling release has no Debian package ZIP asset."
+            jq -r '.html_url, (.assets[].name)' <<< "$release_json" || true
+            exit 1
+          fi
+          echo "Downloading official asset: $asset_url"
+          curl -fL "$asset_url" -o darling-debs.zip
+          mkdir -p darling-packages
+          unzip -q darling-debs.zip -d darling-packages
+          mapfile -d '' debs < <(find darling-packages -type f -name '*.deb' -print0)
+          if (( ${#debs[@]} == 0 )); then
+            echo "::error::The official archive did not contain Debian packages."
+            exit 1
+          fi
+          find darling-packages -type f -name '*.deb' -print | tee artifacts/package-list.txt
+          sudo apt-get install -y "${debs[@]}"
+
+      - name: Run Darling smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v darling
+          darling --version || true
+          darling shell echo "Hello world from ITermux GitHub Actions"
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darling-runtime-diagnostics
+          path: |
+            artifacts/
+            darling-debs.zip
+          if-no-files-found: warn
+          retention-days: 7
