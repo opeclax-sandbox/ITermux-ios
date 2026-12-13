@@ -54,20 +54,28 @@ public final class LocalRuntime {
         guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw RuntimeError.notDirectory(target.path)
         }
-        return try fileManager.contentsOfDirectory(
+        let urls = try fileManager.contentsOfDirectory(
             at: target,
-            includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
             options: [.skipsHiddenFiles]
-        ).map { url in
+        )
+        var entries: [RuntimeFileEntry] = []
+        for url in urls {
+            // Do not expose symlinks in the browser: even an in-sandbox link can
+            // alias another entry, while an escaping link must never be traversed.
+            let linkValues = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+            guard linkValues.isSymbolicLink != true else { continue }
+
             let safeURL = try validatedURL(url)
             let values = try safeURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
-            return RuntimeFileEntry(
+            entries.append(RuntimeFileEntry(
                 url: safeURL,
                 isDirectory: values.isDirectory ?? false,
                 byteCount: Int64(values.fileSize ?? 0),
                 modifiedAt: values.contentModificationDate
-            )
-        }.sorted {
+            ))
+        }
+        return entries.sorted {
             if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
             return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }

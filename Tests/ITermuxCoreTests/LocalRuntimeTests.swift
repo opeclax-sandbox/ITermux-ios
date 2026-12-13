@@ -66,6 +66,62 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertTrue(result.error?.contains("outside") == true)
     }
 
+    func testDirectoryRenameKeepsCurrentDirectoryInsideRenamedFolder() throws {
+        let (runtime, _) = try makeRuntime()
+        try runtime.createDirectory(named: "workspace", in: runtime.rootURL)
+        let workspace = runtime.rootURL.appendingPathComponent("workspace", isDirectory: true)
+        try runtime.createDirectory(named: "nested", in: workspace)
+        try runtime.changeDirectory(to: workspace.appendingPathComponent("nested", isDirectory: true))
+
+        try runtime.renameItem(at: workspace, to: "renamed")
+
+        XCTAssertEqual(runtime.promptPath, "/renamed/nested")
+        XCTAssertEqual(runtime.execute("pwd").output, ["/renamed/nested"])
+    }
+
+    func testRemovingCurrentDirectoryReturnsToSandboxRoot() throws {
+        let (runtime, _) = try makeRuntime()
+        try runtime.createDirectory(named: "workspace", in: runtime.rootURL)
+        let workspace = runtime.rootURL.appendingPathComponent("workspace", isDirectory: true)
+        try runtime.changeDirectory(to: workspace)
+
+        try runtime.removeItem(at: workspace)
+
+        XCTAssertEqual(runtime.currentDirectory, runtime.rootURL)
+        XCTAssertEqual(runtime.execute("pwd").output, ["/"])
+    }
+
+    func testCreateOperationsRejectPathComponentsAndTraversal() throws {
+        let (runtime, _) = try makeRuntime()
+        for invalidName in ["", ".", "..", "../escape", "nested/file", "nested\\file"] {
+            XCTAssertThrowsError(try runtime.createFile(named: invalidName, in: runtime.rootURL), "Expected rejection for: \\(invalidName)")
+            XCTAssertThrowsError(try runtime.createDirectory(named: invalidName, in: runtime.rootURL), "Expected rejection for: \\(invalidName)")
+        }
+    }
+
+    func testFilesListingSkipsSymbolicLinksAndKeepsNormalEntriesVisible() throws {
+        let (runtime, root) = try makeRuntime()
+        try runtime.createFile(named: "visible.txt", in: root)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        try Data("outside".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+
+        let link = root.appendingPathComponent("outside-link.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+
+        let entries = try runtime.listDirectory(at: root)
+        XCTAssertEqual(entries.map(\\.name), ["visible.txt"])
+        XCTAssertThrowsError(try runtime.readTextFile(at: link))
+    }
+
+    func testTerminalCreatedFileAppearsInFilesListing() throws {
+        let (runtime, _) = try makeRuntime()
+        XCTAssertEqual(runtime.execute("touch from-terminal.txt").exitCode, 0)
+
+        let entries = try runtime.listDirectory(at: runtime.rootURL)
+        XCTAssertEqual(entries.map(\\.name), ["from-terminal.txt"])
+    }
+
     func testClearReturnsClearSignal() throws {
         let (runtime, _) = try makeRuntime()
         XCTAssertTrue(runtime.execute("clear").shouldClear)

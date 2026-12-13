@@ -89,6 +89,12 @@ struct FilesView: View {
                 directory = engine.runtime.currentDirectory
                 reload()
             }
+            // Terminal commands can create, remove, or rename entries while this tab
+            // remains mounted. Refresh on output changes so Files reflects the same runtime.
+            .onChange(of: engine.lines.count) { _, _ in
+                directory = engine.runtime.currentDirectory
+                reload()
+            }
             .alert(createKind?.rawValue ?? "Rename item", isPresented: nameAlertPresented) {
                 TextField("Name", text: $itemName)
                     .textInputAutocapitalization(.never)
