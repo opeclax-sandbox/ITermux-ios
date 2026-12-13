@@ -79,3 +79,41 @@ final class SSHHostKeyTrustTests: XCTestCase {
         )
     }
 }
+
+final class SSHHostValidationTests: XCTestCase {
+    func testValidHostProfilePassesValidation() {
+        let host = SSHHost(
+            name: "Production",
+            hostname: "example.com",
+            port: 22,
+            username: "deploy",
+            credentialIdentifier: "production-deploy"
+        )
+        XCTAssertNoThrow(try host.validate())
+    }
+
+    func testRejectsInvalidPort() {
+        let host = SSHHost(
+            name: "Invalid",
+            hostname: "example.com",
+            port: 65_536,
+            username: "deploy",
+            credentialIdentifier: "invalid"
+        )
+        XCTAssertThrowsError(try host.validate()) { error in
+            XCTAssertEqual(error as? SSHHostValidationError, .invalidPort)
+        }
+    }
+
+    func testRejectsEmptyHostname() {
+        let host = SSHHost(
+            name: "Invalid",
+            hostname: "   ",
+            username: "deploy",
+            credentialIdentifier: "invalid"
+        )
+        XCTAssertThrowsError(try host.validate()) { error in
+            XCTAssertEqual(error as? SSHHostValidationError, .emptyHostname)
+        }
+    }
+}
