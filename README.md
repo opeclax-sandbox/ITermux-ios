@@ -10,7 +10,7 @@
 
 ITermux is a native iOS terminal app with a hybrid architecture: a sandboxed offline local command runtime, with secure remote SSH access under active development.
 
-> Current milestone: v0.2 SSH runtime foundations. SwiftTerm rendering, password-based Citadel SSH, host-key fingerprint pinning, SFTP adapter foundations and the Xcode AppIcon asset catalog are present on the feature branch. Interactive iOS PTY, explicit host-key confirmation UI, real-server SFTP verification and physical-device validation remain incomplete. The latest AppIcon changes are awaiting GitHub Actions verification.
+> Current milestone: v0.2 SSH runtime foundations. SwiftTerm rendering, password-based Citadel SSH, host-key fingerprint pinning, SFTP adapter foundations and the Xcode AppIcon asset catalog are present on the feature branch. Interactive iOS PTY, real-server SFTP verification and physical-device validation remain incomplete. The Connections screen now collects SSH credentials, stores the password in device-only Keychain, and displays first-use or changed-host fingerprint challenges for explicit confirmation. The latest AppIcon changes are awaiting GitHub Actions verification.
 
 ## v0.1 features
 - SwiftUI iOS app with Terminal, Files, Connections and Settings tabs.
@@ -53,7 +53,7 @@ Absolute-looking paths are interpreted relative to the ITermux sandbox root. Pat
 - [Wordmark (SVG)](assets/branding/itermux-wordmark.svg)
 
 ## Architecture
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MVP_PLAN.md](docs/MVP_PLAN.md) and [docs/SECURITY.md](docs/SECURITY.md). SSH authentication and host-key verification foundations are present; interactive PTY, SFTP operations, explicit host-key confirmation UI and end-to-end device testing remain in progress.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MVP_PLAN.md](docs/MVP_PLAN.md) and [docs/SECURITY.md](docs/SECURITY.md). SSH authentication, host-key verification and the fingerprint confirmation UI are present on the feature branch. The iOS PTY channel adapter, end-to-end SSH/SFTP tests and physical iPhone validation remain in progress. See [iOS PTY implementation path](docs/ios-pty-implementation.md).
 
 ## License
 See [LICENSE](LICENSE). Third-party dependency licenses and attribution must be reviewed before adding dependencies.
