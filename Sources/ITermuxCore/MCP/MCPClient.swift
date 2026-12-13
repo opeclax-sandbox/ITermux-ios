@@ -40,6 +40,7 @@ public actor MCPClient {
         }
         let info = MCPServerInfo(name: name, version: serverVersion)
         serverInfo = info
+        await transport.markInitialized()
         try await transport.notify(method: "notifications/initialized", params: nil)
         return info
     }
