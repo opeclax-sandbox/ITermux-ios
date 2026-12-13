@@ -1,0 +1,19 @@
+name: macOS MVP
+
+on:
+  pull_request:
+    branches: [main, itermux/v0.1-local-runtime]
+  push:
+    branches: [itermux/macos-hybrid-mvp]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      - name: Build shared core and macOS app
+        run: swift build --package-path macOS --product ITermuxMacOS
+      - name: Run shared core tests
+        run: swift test --package-path .
