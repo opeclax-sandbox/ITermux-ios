@@ -35,21 +35,15 @@ jobs:
             uname -r
             echo "=== FUSE ==="
             ls -l /dev/fuse || true
-            echo "=== CPU FLAGS ==="
-            grep -m1 '^flags' /proc/cpuinfo | grep -oE '\\bsse3\\b' || true
+            echo "=== CPU SSE3 ==="
+            grep -qw sse3 /proc/cpuinfo
           } | tee artifacts/host-info.txt
 
           test "$(uname -m)" = "x86_64"
           . /etc/os-release
           test "${VERSION_ID}" = "24.04"
 
-          kernel_major="$(uname -r | cut -d. -f1)"
-          kernel_minor="$(uname -r | cut -d. -f2)"
-          if (( kernel_major < 5 )); then
-            echo "::error::Darling requires Linux kernel 5.0 or newer."
-            exit 1
-          fi
-          if (( kernel_major == 5 && kernel_minor < 0 )); then
+          if ! dpkg --compare-versions "$(uname -r | cut -d- -f1)" ge "5.0"; then
             echo "::error::Darling requires Linux kernel 5.0 or newer."
             exit 1
           fi
@@ -67,9 +61,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y curl jq unzip
           release_json="$(curl -fsSL https://api.github.com/repos/darlinghq/darling/releases/latest)"
-          asset_url="$(jq -r '.assets[] | select(.name | test("^debs_[0-9]+\\.zip$")) | .browser_download_url' <<< "$release_json" | head -n1)"
+          asset_url="$(jq -r '.assets[] | select((.name | startswith("debs_")) and (.name | endswith(".zip"))) | .browser_download_url' <<< "$release_json" | head -n1)"
           if [[ -z "$asset_url" || "$asset_url" == "null" ]]; then
-            echo "::error::The latest official Darling release has no debs_YYYYMMDD.zip asset."
+            echo "::error::The latest official Darling release has no Debian package ZIP asset."
             jq -r '.html_url, (.assets[].name)' <<< "$release_json" || true
             exit 1
           fi
@@ -82,7 +76,7 @@ jobs:
             echo "::error::The official archive did not contain Debian packages."
             exit 1
           fi
-          printf '%s\\n' "${debs[@]}" | tee artifacts/package-list.txt
+          find darling-packages -type f -name '*.deb' -print | tee artifacts/package-list.txt
           sudo apt-get install -y "${debs[@]}"
 
       - name: Run Darling smoke test
