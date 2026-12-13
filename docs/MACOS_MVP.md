@@ -16,7 +16,7 @@
 
 ## Explicit limitations
 
-The current shared `LocalRuntime` is a built-in command interpreter, not a POSIX shell or Linux userspace. This milestone does not claim Linux-kernel compatibility, arbitrary process execution, interactive PTY, SSH transport, SFTP or host-key verification. The Files and Connections screens are foundations/placeholders until those capabilities are implemented and tested.
+The iOS/shared `LocalRuntime` remains a built-in sandboxed command interpreter. The macOS app now has a separate native shell path using the host's /bin/zsh or /bin/bash through forkpty. The PTY streams the terminal's combined stdout/stderr byte stream, accepts keyboard input, supports ETX/Ctrl+C and window-size updates. This is a macOS host shell, not Linux userspace or Linux-kernel compatibility. Full VT emulation (ANSI/alternate screen, mouse reporting and advanced terminal modes), SSH transport, SFTP and host-key verification are not yet implemented. The Files and Connections screens remain foundations/placeholders.
 
 ## Build and run
 
