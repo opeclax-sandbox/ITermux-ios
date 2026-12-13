@@ -94,8 +94,8 @@ final class LocalRuntimeTests: XCTestCase {
     func testCreateOperationsRejectPathComponentsAndTraversal() throws {
         let (runtime, _) = try makeRuntime()
         for invalidName in ["", ".", "..", "../escape", "nested/file", "nested\\file"] {
-            XCTAssertThrowsError(try runtime.createFile(named: invalidName, in: runtime.rootURL), "Expected rejection for: \\(invalidName)")
-            XCTAssertThrowsError(try runtime.createDirectory(named: invalidName, in: runtime.rootURL), "Expected rejection for: \\(invalidName)")
+            XCTAssertThrowsError(try runtime.createFile(named: invalidName, in: runtime.rootURL), "Expected rejection for: \(invalidName)")
+            XCTAssertThrowsError(try runtime.createDirectory(named: invalidName, in: runtime.rootURL), "Expected rejection for: \(invalidName)")
         }
     }
 
@@ -110,7 +110,7 @@ final class LocalRuntimeTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
 
         let entries = try runtime.listDirectory(at: root)
-        XCTAssertEqual(entries.map(\\.name), ["visible.txt"])
+        XCTAssertEqual(entries.map(\.name), ["visible.txt"])
         XCTAssertThrowsError(try runtime.readTextFile(at: link))
     }
 
@@ -119,7 +119,7 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.execute("touch from-terminal.txt").exitCode, 0)
 
         let entries = try runtime.listDirectory(at: runtime.rootURL)
-        XCTAssertEqual(entries.map(\\.name), ["from-terminal.txt"])
+        XCTAssertEqual(entries.map(\.name), ["from-terminal.txt"])
     }
 
     func testClearReturnsClearSignal() throws {
