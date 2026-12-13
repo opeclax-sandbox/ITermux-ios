@@ -18,9 +18,8 @@ public struct SwiftTermSurface: UIViewRepresentable {
     public func makeUIView(context: Context) -> SwiftTerm.TerminalView {
         let view = SwiftTerm.TerminalView(frame: .zero)
         view.backgroundColor = .black
-        // Native iOS long-press/drag selection, Copy/Select All context menu,
-        // and the system pasteboard are provided by SwiftTerm's UIKit view.
-        view.copyOnSelect = .clipboard
+        // SwiftTerm's UIKit TerminalView supplies native long-press selection,
+        // Select All, Copy and Paste actions backed by UIPasteboard.
         context.coordinator.render(lines, into: view)
         return view
     }
@@ -35,12 +34,14 @@ public struct SwiftTermSurface: UIViewRepresentable {
 
         func render(_ lines: [TerminalLine], into view: SwiftTerm.TerminalView) {
             if lines.count < renderedCount {
-                view.feed(byteArray: Array("\u{001B}c".utf8))
+                let reset = Array("\u{001B}c".utf8)
+                view.feed(byteArray: reset[...])
                 renderedCount = 0
             }
             guard renderedCount < lines.count else { return }
             let delta = lines[renderedCount...].map { $0.text }.joined(separator: "\r\n") + "\r\n"
-            view.feed(byteArray: Array(delta.utf8))
+            let bytes = Array(delta.utf8)
+            view.feed(byteArray: bytes[...])
             renderedCount = lines.count
         }
     }
