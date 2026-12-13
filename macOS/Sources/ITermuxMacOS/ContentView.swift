@@ -83,7 +83,7 @@ private struct TerminalWorkspaceView: View {
             session.interrupt()
         }
         .onReceive(NotificationCenter.default.publisher(for: .itermuxShowShellHelp)) { _ in
-            session.sendLine("help")
+            session.sendLine("echo 'Try: pwd, ls -la, cd, env, ps, jobs, man zsh'")
         }
         .toolbar {
             ToolbarItemGroup {
