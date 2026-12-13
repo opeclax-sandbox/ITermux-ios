@@ -1,0 +1,38 @@
+name: ITermux iOS CI
+
+on:
+  push:
+    branches: ["main", "itermux/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Swift package tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Run core tests
+        run: swift test
+
+  ios-simulator-build:
+    name: iOS simulator build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Build app for simulator
+        run: |
+          xcodebuild \
+            -project ITermux.xcodeproj \
+            -scheme ITermux \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

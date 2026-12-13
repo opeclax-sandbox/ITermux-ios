@@ -9,6 +9,32 @@
 *.log
 *.log.*
 *.sig
-
 pkg/
 src/
+
+# Xcode
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Signing and secrets
+*.p12
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+*.pem
+*.key
