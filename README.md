@@ -10,7 +10,7 @@
 
 ITermux is a native iOS terminal app with a hybrid architecture: a sandboxed offline local command runtime, with secure remote SSH access under active development.
 
-> Current milestone: v0.2 SSH runtime foundations. SwiftTerm rendering, Citadel transport scaffolding and host-key fingerprint pinning are in progress. Interactive iOS PTY, complete SFTP workflows and physical-device validation are not yet complete. Earlier GitHub Actions runs passed the simulator build and core tests; the latest changes still require CI verification.
+> Current milestone: v0.2 SSH runtime foundations. SwiftTerm rendering, password-based Citadel SSH, host-key fingerprint pinning, SFTP adapter foundations and the Xcode AppIcon asset catalog are present on the feature branch. Interactive iOS PTY, explicit host-key confirmation UI, real-server SFTP verification and physical-device validation remain incomplete. The latest AppIcon changes are awaiting GitHub Actions verification.
 
 ## v0.1 features
 - SwiftUI iOS app with Terminal, Files, Connections and Settings tabs.
@@ -49,6 +49,7 @@ Absolute-looking paths are interpreted relative to the ITermux sandbox root. Pat
 
 ## Branding assets
 - [App icon (SVG)](assets/branding/itermux-app-icon.svg)
+- Xcode AppIcon asset catalog: `ITermux/Assets.xcassets/AppIcon.appiconset`
 - [Wordmark (SVG)](assets/branding/itermux-wordmark.svg)
 
 ## Architecture
