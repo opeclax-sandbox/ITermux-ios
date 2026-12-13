@@ -1,0 +1,38 @@
+name: Deploy ITermux GitHub Pages Preview
+
+on:
+  push:
+    branches:
+      - itermux/github-pages-preview
+    paths:
+      - "preview/**"
+      - ".github/workflows/deploy-pages-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload preview site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: preview
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
