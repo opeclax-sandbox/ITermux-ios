@@ -10,9 +10,15 @@ let package = Package(
     ],
     targets: [
         .target(name: "ITermuxCore"),
+        .target(
+            name: "ITermuxPTY",
+            path: "Sources/ITermuxPTY",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedLibrary("util", .when(platforms: [.macOS]))]
+        ),
         .executableTarget(
             name: "ITermuxMacOS",
-            dependencies: ["ITermuxCore"],
+            dependencies: ["ITermuxCore", "ITermuxPTY"],
             path: "Sources/ITermuxMacOS"
         ),
         .testTarget(name: "ITermuxCoreTests", dependencies: ["ITermuxCore"])
