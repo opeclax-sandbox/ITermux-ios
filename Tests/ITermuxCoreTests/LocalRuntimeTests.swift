@@ -31,6 +31,34 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.execute("cat missing.txt").exitCode, 1)
     }
 
+    func testFilesUIOperationsShareTerminalFilesystem() throws {
+        let (runtime, _) = try makeRuntime()
+        try runtime.createDirectory(named: "workspace", in: runtime.rootURL)
+        let folder = runtime.rootURL.appendingPathComponent("workspace", isDirectory: true)
+        try runtime.createFile(named: "notes.txt", in: folder)
+        let file = folder.appendingPathComponent("notes.txt")
+        try runtime.writeTextFile("hello from Files", at: file)
+        XCTAssertEqual(runtime.execute("cat workspace/notes.txt").output, ["hello from Files"])
+        try runtime.renameItem(at: file, to: "renamed.txt")
+        XCTAssertEqual(runtime.execute("cat workspace/renamed.txt").output, ["hello from Files"])
+        try runtime.removeItem(at: folder.appendingPathComponent("renamed.txt"))
+        XCTAssertEqual(runtime.execute("ls workspace").output, [])
+    }
+
+    func testFilesBrowserDirectoryChangeUpdatesTerminalWorkingDirectory() throws {
+        let (runtime, _) = try makeRuntime()
+        try runtime.createDirectory(named: "workspace", in: runtime.rootURL)
+        try runtime.changeDirectory(to: runtime.rootURL.appendingPathComponent("workspace", isDirectory: true))
+        XCTAssertEqual(runtime.execute("pwd").output, ["/workspace"])
+    }
+
+    func testFilesAPIRejectsPathsOutsideSandbox() throws {
+        let (runtime, _) = try makeRuntime()
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("outside.txt")
+        XCTAssertThrowsError(try runtime.readTextFile(at: outside))
+        XCTAssertThrowsError(try runtime.removeItem(at: runtime.rootURL))
+    }
+
     func testRejectsTraversal() throws {
         let (runtime, _) = try makeRuntime()
         let result = runtime.execute("cat ../outside.txt")
