@@ -28,12 +28,21 @@ public struct SSHKeychainStore: Sendable {
             kSecAttrService as String: service,
             kSecAttrAccount as String: identifier
         ]
-        SecItemDelete(query as CFDictionary)
-        var attributes = query
-        attributes[kSecValueData as String] = secret
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(attributes as CFDictionary, nil)
-        guard status == errSecSuccess else { throw SecureStoreError.keychainStatus(status) }
+        let updates: [String: Any] = [
+            kSecValueData as String: secret,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
+        if updateStatus == errSecItemNotFound {
+            var attributes = query
+            updates.forEach { attributes[$0.key] = $0.value }
+            let addStatus = SecItemAdd(attributes as CFDictionary, nil)
+            guard addStatus == errSecSuccess else {
+                throw SecureStoreError.keychainStatus(addStatus)
+            }
+        } else if updateStatus != errSecSuccess {
+            throw SecureStoreError.keychainStatus(updateStatus)
+        }
     }
 
     public func load(for identifier: String) throws -> Data {
@@ -66,6 +75,14 @@ public struct SSHKeychainStore: Sendable {
     }
 }
 
+public enum SSHHostValidationError: Error, Equatable, Sendable {
+    case emptyName
+    case emptyHostname
+    case invalidPort
+    case emptyUsername
+    case emptyCredentialIdentifier
+}
+
 public struct SSHHost: Codable, Sendable, Identifiable, Equatable {
     public var id: UUID
     public var name: String
@@ -88,6 +105,24 @@ public struct SSHHost: Codable, Sendable, Identifiable, Equatable {
         self.port = port
         self.username = username
         self.credentialIdentifier = credentialIdentifier
+    }
+
+    public func validate() throws {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SSHHostValidationError.emptyName
+        }
+        guard !hostname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SSHHostValidationError.emptyHostname
+        }
+        guard (1...65_535).contains(port) else {
+            throw SSHHostValidationError.invalidPort
+        }
+        guard !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SSHHostValidationError.emptyUsername
+        }
+        guard !credentialIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw SSHHostValidationError.emptyCredentialIdentifier
+        }
     }
 }
 
