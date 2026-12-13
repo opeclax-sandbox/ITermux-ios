@@ -1,29 +1,153 @@
 import SwiftUI
+import ITermuxCore
 
 struct ConnectionsView: View {
+    @State private var displayName = "My server"
+    @State private var hostname = ""
+    @State private var port = "22"
+    @State private var username = ""
+    @State private var password = ""
+    @State private var status = "Not connected"
+    @State private var isWorking = false
+    @State private var showingTrustPrompt = false
+    @State private var challengeTitle = "Verify server identity"
+    @State private var challengeMessage = ""
+    @State private var pendingHost: SSHHost?
+    @State private var transport = CitadelSSHTransport()
+
+    private var host: SSHHost {
+        SSHHost(
+            name: displayName,
+            hostname: hostname.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: Int(port) ?? 22,
+            username: username.trimmingCharacters(in: .whitespacesAndNewlines),
+            credentialIdentifier: credentialIdentifier
+        )
+    }
+
+    private var credentialIdentifier: String {
+        "\(username.trimmingCharacters(in: .whitespacesAndNewlines))@\(hostname.trimmingCharacters(in: .whitespacesAndNewlines)):\(port)"
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section("SSH Runtime") {
-                    Label("SSH host profiles", systemImage: "server.rack")
-                    Label("PTY terminal sessions", systemImage: "terminal")
-                    Label("Private keys in iOS Keychain", systemImage: "key.horizontal")
+            Form {
+                Section("SSH host") {
+                    TextField("Connection name", text: $displayName)
+                        .textInputAutocapitalization(.words)
+                    TextField("Hostname or IP", text: $hostname)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    TextField("Port", text: $port)
+                        .keyboardType(.numberPad)
+                    TextField("Username", text: $username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Password", text: $password)
                 }
+
                 Section {
-                    Text("SSH host-key fingerprinting and device-only Keychain pin storage are implemented in the core. The connection screen remains disabled until the Citadel transport, explicit trust-confirmation UI, authentication and PTY lifecycle are connected and tested.")
+                    Button {
+                        Task { await connect() }
+                    } label: {
+                        HStack {
+                            if isWorking { ProgressView() }
+                            Text(isWorking ? "Connecting…" : "Connect securely")
+                        }
+                    }
+                    .disabled(isWorking || hostname.isEmpty || username.isEmpty || password.isEmpty)
+                    Button("Disconnect", role: .destructive) {
+                        Task {
+                            await transport.disconnect()
+                            status = "Disconnected"
+                        }
+                    }
+                    .disabled(isWorking)
+                }
+
+                Section("Connection status") {
+                    Text(status)
+                        .font(.footnote)
+                        .textSelection(.enabled)
+                }
+
+                Section("Security") {
+                    Label("Passwords stored in device-only Keychain", systemImage: "key.fill")
+                    Label("Unknown and changed host keys are blocked", systemImage: "lock.shield")
+                    Text("On first connection, compare the SHA-256 fingerprint with the server administrator before trusting it. A changed fingerprint must be investigated before replacement.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Section("SFTP") {
-                    Label("Browse remote directories", systemImage: "folder")
-                    Label("Upload and download", systemImage: "arrow.up.arrow.down")
-                    Label("Rename and delete", systemImage: "pencil.and.trash")
-                    Text("SFTP operation contracts are defined; a concrete SSH/SFTP backend and end-to-end tests remain.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+
+                Section("PTY and SFTP") {
+                    Label("SFTP adapter is available after SSH authentication", systemImage: "folder")
+                    Label("Interactive iOS PTY is still under implementation", systemImage: "terminal")
                 }
             }
             .navigationTitle("Connections")
+            .alert(challengeTitle, isPresented: $showingTrustPrompt) {
+                Button("Trust fingerprint", role: .destructive) {
+                    Task { await confirmHostKey() }
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingHost = nil
+                    status = "Connection blocked: host key not trusted"
+                }
+            } message: {
+                Text(challengeMessage)
+            }
+        }
+    }
+
+    @MainActor
+    private func connect() async {
+        guard let numericPort = Int(port), (1...65_535).contains(numericPort) else {
+            status = "Invalid port. Use 1–65535."
+            return
+        }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let selectedHost = host
+            try selectedHost.validate()
+            try SSHKeychainStore().save(secret: Data(password.utf8), for: selectedHost.credentialIdentifier)
+            try await transport.connect(to: selectedHost, privateKey: nil)
+            status = "SSH authenticated. SFTP can now be opened."
+        } catch {
+            if let challenge = await transport.pendingHostKeyChallenge() {
+                pendingHost = host
+                switch challenge.decision {
+                case .unknown(let fingerprint):
+                    challengeTitle = "Trust this SSH server?"
+                    challengeMessage = "First connection to \(hostname):\(port).\n\nSHA-256 fingerprint:\n\(fingerprint)\n\nOnly continue if this exactly matches a fingerprint obtained from a trusted server administrator."
+                case .changed(let previous, let presented):
+                    challengeTitle = "Server identity changed"
+                    challengeMessage = "Previously trusted:\n\(previous)\n\nPresented now:\n\(presented)\n\nThis may indicate server reinstallation or a man-in-the-middle attack. Verify out-of-band before replacing the stored fingerprint."
+                case .trusted:
+                    challengeTitle = "Verify server identity"
+                    challengeMessage = "The stored server identity could not be verified."
+                }
+                showingTrustPrompt = true
+                status = "Connection blocked pending fingerprint confirmation"
+            } else {
+                status = "Connection failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    @MainActor
+    private func confirmHostKey() async {
+        guard let selectedHost = pendingHost else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await transport.trustPendingHostKey(for: selectedHost)
+            try await transport.connect(to: selectedHost, privateKey: nil)
+            status = "SSH authenticated. Host fingerprint pinned."
+            pendingHost = nil
+        } catch {
+            status = "Reconnect failed: \(error.localizedDescription)"
         }
     }
 }
