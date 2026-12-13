@@ -51,6 +51,10 @@ struct PTYTerminalView: NSViewRepresentable {
         textView.textContainer?.widthTracksTextView = true
         textView.onInput = onInput
         scrollView.documentView = textView
+        DispatchQueue.main.async { [weak scrollView, weak textView] in
+            guard let scrollView, let textView, let window = scrollView.window else { return }
+            window.makeFirstResponder(textView)
+        }
         return scrollView
     }
 
