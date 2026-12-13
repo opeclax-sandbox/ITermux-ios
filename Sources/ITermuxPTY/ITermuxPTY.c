@@ -28,8 +28,22 @@ int itermux_pty_spawn(const char *shell_path, const char *working_directory, int
     *child_pid = pid;
     return 0;
 }
-ssize_t itermux_pty_read(int fd, void *buffer, size_t capacity) { return read(fd, buffer, capacity); }
-ssize_t itermux_pty_write(int fd, const void *buffer, size_t length) { return write(fd, buffer, length); }
+ssize_t itermux_pty_read(int fd, void *buffer, size_t capacity) {
+    ssize_t result;
+    do { result = read(fd, buffer, capacity); } while (result < 0 && errno == EINTR);
+    return result;
+}
+ssize_t itermux_pty_write(int fd, const void *buffer, size_t length) {
+    const char *bytes = (const char *)buffer;
+    size_t written = 0;
+    while (written < length) {
+        ssize_t result = write(fd, bytes + written, length - written);
+        if (result < 0 && errno == EINTR) continue;
+        if (result <= 0) return result;
+        written += (size_t)result;
+    }
+    return (ssize_t)written;
+}
 int itermux_pty_resize(int fd, unsigned short columns, unsigned short rows) {
     struct winsize size;
     memset(&size, 0, sizeof(size));
