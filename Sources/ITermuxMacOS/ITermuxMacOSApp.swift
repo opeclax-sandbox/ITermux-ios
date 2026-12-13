@@ -36,7 +36,7 @@ struct ITermuxMacOSApp: App {
                 Button("Interrupt Shell") {
                     NotificationCenter.default.post(name: .itermuxInterruptShell, object: nil)
                 }
-                .keyboardShortcut(".", modifiers: [.control])
+                .keyboardShortcut("c", modifiers: [.control])
                 Button("Shell Help") {
                     NotificationCenter.default.post(name: .itermuxShowShellHelp, object: nil)
                 }
