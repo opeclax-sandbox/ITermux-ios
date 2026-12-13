@@ -79,6 +79,12 @@ private struct TerminalWorkspaceView: View {
         .background(.background)
         .onAppear { session.start() }
         .onDisappear { session.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: .itermuxInterruptShell)) { _ in
+            session.interrupt()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .itermuxShowShellHelp)) { _ in
+            session.sendLine("help")
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button("pwd") { session.sendLine("pwd") }
