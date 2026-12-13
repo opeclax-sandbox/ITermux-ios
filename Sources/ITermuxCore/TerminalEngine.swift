@@ -2,7 +2,7 @@ import Combine
 import Foundation
 
 public struct TerminalLine: Identifiable, Equatable, Sendable {
-    public enum Kind: Sendable { case normal, command, error, success }
+    public enum Kind: Sendable, Equatable { case normal, command, error, success }
     public let id: UUID
     public let text: String
     public let kind: Kind
@@ -53,13 +53,8 @@ public final class TerminalEngine: ObservableObject {
         }
     }
 
-    public func cancelInput() {
-        input = ""
-    }
-
-    public func insert(_ value: String) {
-        input.append(value)
-    }
+    public func cancelInput() { input = "" }
+    public func insert(_ value: String) { input.append(value) }
 
     public func historyPrevious() {
         guard !history.isEmpty else { return }
@@ -81,8 +76,6 @@ public final class TerminalEngine: ObservableObject {
 
     private func append(_ line: TerminalLine) {
         lines.append(line)
-        if lines.count > 600 {
-            lines.removeFirst(lines.count - 600)
-        }
+        if lines.count > 600 { lines.removeFirst(lines.count - 600) }
     }
 }
