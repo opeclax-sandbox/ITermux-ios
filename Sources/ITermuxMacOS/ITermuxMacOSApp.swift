@@ -33,12 +33,12 @@ struct ITermuxMacOSApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Terminal") {
-                Button("Focus Command Input") {
-                    NotificationCenter.default.post(name: .itermuxFocusCommandInput, object: nil)
+                Button("Interrupt Shell") {
+                    NotificationCenter.default.post(name: .itermuxInterruptShell, object: nil)
                 }
-                .keyboardShortcut("l", modifiers: [.command])
-                Button("Show Help") {
-                    NotificationCenter.default.post(name: .itermuxInsertHelp, object: nil)
+                .keyboardShortcut(".", modifiers: [.control])
+                Button("Shell Help") {
+                    NotificationCenter.default.post(name: .itermuxShowShellHelp, object: nil)
                 }
                 .keyboardShortcut("?", modifiers: [.command])
             }
@@ -50,6 +50,6 @@ struct ITermuxMacOSApp: App {
 }
 
 extension Notification.Name {
-    static let itermuxFocusCommandInput = Notification.Name("ITermux.FocusCommandInput")
-    static let itermuxInsertHelp = Notification.Name("ITermux.InsertHelp")
+    static let itermuxInterruptShell = Notification.Name("ITermux.InterruptShell")
+    static let itermuxShowShellHelp = Notification.Name("ITermux.ShowShellHelp")
 }
