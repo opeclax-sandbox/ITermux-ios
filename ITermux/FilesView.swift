@@ -95,7 +95,13 @@ struct FilesView: View {
                 importSelection(result)
             }
             .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .data, defaultFilename: exportName) { result in
-                if case .failure(let error) = result { errorMessage = error.localizedDescription }
+                if case .failure(let error) = result,
+                   (error as NSError).code != NSUserCancelledError {
+                    errorMessage = error.localizedDescription
+                }
+                // Release the retained export buffer after success, failure, or cancellation.
+                exportDocument = ExportedFile(data: Data())
+                exportName = "export"
             }
             .alert("Files error", isPresented: errorAlertPresented) {
                 Button("OK", role: .cancel) { errorMessage = nil }
@@ -287,7 +293,15 @@ struct FilesView: View {
             guard let source = urls.first else { return }
             let access = source.startAccessingSecurityScopedResource()
             defer { if access { source.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: source)
+            let values = try source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true else {
+                throw NSError(domain: "ITermuxFiles", code: 1, userInfo: [NSLocalizedDescriptionKey: "Only regular files can be imported."])
+            }
+            let size = values.fileSize ?? 0
+            guard size <= LocalRuntime.maxFileTransferBytes else {
+                throw NSError(domain: "ITermuxFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "File exceeds the 20 MB transfer limit."])
+            }
+            let data = try Data(contentsOf: source, options: .mappedIfSafe)
             try engine.runtime.writeFileData(data, named: source.lastPathComponent, in: currentDirectory)
             reload()
         } catch { errorMessage = error.localizedDescription }
