@@ -69,6 +69,7 @@ public final class LocalRuntime {
             case "pwd":
                 return CommandResult(output: [promptPath])
             case "ls":
+                guard args.count <= 1 else { throw RuntimeError.usage("ls [path]") }
                 let target = try resolve(args.first ?? ".")
                 var isDirectory: ObjCBool = false
                 guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory) else {
@@ -78,7 +79,8 @@ public final class LocalRuntime {
                 let names = try fileManager.contentsOfDirectory(atPath: target.path).sorted()
                 return CommandResult(output: names.isEmpty ? [] : names)
             case "cd":
-                let target = try resolve(args.first ?? rootURL.path)
+                guard args.count <= 1 else { throw RuntimeError.usage("cd [path]") }
+                let target = try resolve(args.first ?? "~")
                 var isDirectory: ObjCBool = false
                 guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue else {
                     throw RuntimeError.notDirectory(target.path)
@@ -86,12 +88,12 @@ public final class LocalRuntime {
                 currentDirectory = target
                 return CommandResult()
             case "mkdir":
-                guard let path = args.first else { throw RuntimeError.usage("mkdir <path>") }
+                guard args.count == 1, let path = args.first else { throw RuntimeError.usage("mkdir <path>") }
                 let target = try resolve(path)
                 try fileManager.createDirectory(at: target, withIntermediateDirectories: false)
                 return CommandResult()
             case "touch":
-                guard let path = args.first else { throw RuntimeError.usage("touch <path>") }
+                guard args.count == 1, let path = args.first else { throw RuntimeError.usage("touch <path>") }
                 let target = try resolve(path)
                 if !fileManager.fileExists(atPath: target.path) {
                     guard fileManager.createFile(atPath: target.path, contents: Data()) else {
@@ -100,7 +102,7 @@ public final class LocalRuntime {
                 }
                 return CommandResult()
             case "cat":
-                guard let path = args.first else { throw RuntimeError.usage("cat <path>") }
+                guard args.count == 1, let path = args.first else { throw RuntimeError.usage("cat <path>") }
                 let target = try resolve(path)
                 let data = try Data(contentsOf: target)
                 guard let text = String(data: data, encoding: .utf8) else {
@@ -124,7 +126,7 @@ public final class LocalRuntime {
             case "rm":
                 let recursive = args.first == "-r"
                 let pathArgs = recursive ? Array(args.dropFirst()) : args
-                guard let path = pathArgs.first else { throw RuntimeError.usage("rm [-r] <path>") }
+                guard pathArgs.count == 1, let path = pathArgs.first else { throw RuntimeError.usage("rm [-r] <path>") }
                 let target = try resolve(path)
                 guard target != rootURL else { throw RuntimeError.operationFailed("refusing to remove the local root") }
                 var isDirectory: ObjCBool = false
