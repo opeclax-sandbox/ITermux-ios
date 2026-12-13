@@ -48,6 +48,9 @@ public final class LocalRuntime {
 
     // MARK: - Shared sandbox filesystem API
 
+    /// Bounds import/export memory use on the iPhone UI process.
+    public static let maxFileTransferBytes: Int = 20 * 1024 * 1024
+
     public func listDirectory(at directory: URL? = nil) throws -> [RuntimeFileEntry] {
         let target = try validatedURL(directory ?? currentDirectory)
         var isDirectory: ObjCBool = false
@@ -157,11 +160,19 @@ public final class LocalRuntime {
         guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
             throw RuntimeError.operationFailed("select a file to export")
         }
-        return try Data(contentsOf: target)
+        let attributes = try fileManager.attributesOfItem(atPath: target.path)
+        let size = (attributes[.size] as? NSNumber)?.intValue ?? 0
+        guard size <= Self.maxFileTransferBytes else {
+            throw RuntimeError.operationFailed("file exceeds the 20 MB transfer limit")
+        }
+        return try Data(contentsOf: target, options: .mappedIfSafe)
     }
 
     /// Imports bytes into the shared LocalRuntime filesystem without exposing an arbitrary path.
     public func writeFileData(_ data: Data, named name: String, in directory: URL) throws {
+        guard data.count <= Self.maxFileTransferBytes else {
+            throw RuntimeError.operationFailed("file exceeds the 20 MB transfer limit")
+        }
         let parent = try validatedURL(directory)
         let target = try childURL(named: name, in: parent)
         guard !fileManager.fileExists(atPath: target.path) else {
