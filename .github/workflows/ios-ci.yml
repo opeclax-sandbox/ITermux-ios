@@ -29,6 +29,9 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode.app
       - name: Build app for simulator
         run: |
+          SIM_RUNTIME_PATH="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(r["path"] for r in d["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")))' )"
+          export DYLD_ROOT_PATH="$SIM_RUNTIME_PATH/Contents/Resources/RuntimeRoot"
+          test -f "$DYLD_ROOT_PATH/usr/lib/dyld_sim"
           xcodebuild \
             -project ITermux.xcodeproj \
             -scheme ITermux \
