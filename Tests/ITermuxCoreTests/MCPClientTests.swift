@@ -3,14 +3,15 @@ import XCTest
 
 private actor MockMCPTransport: MCPTransport {
     private(set) var methods: [String] = []
+    var initializeVersion = "2025-11-25"
 
     func send(method: String, params: MCPJSONValue?, id: Int) async throws -> MCPJSONValue {
         methods.append(method)
         switch method {
         case "initialize":
             return .object([
+                "protocolVersion": .string(initializeVersion),
                 "serverInfo": .object(["name": .string("mock-server"), "version": .string("1.0.0")]),
-                "protocolVersion": .string("2025-11-25"),
                 "capabilities": .object(["tools": .object([:])])
             ])
         case "tools/list":
@@ -61,6 +62,21 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(methods, ["initialize", "notifications/initialized", "tools/list", "tools/call", "ping"])
     }
 
+    func testRejectsProtocolVersionMismatch() async throws {
+        let transport = MockMCPTransport()
+        await transport.setInitializeVersion("unsupported-version")
+        let client = MCPClient(transport: transport)
+
+        do {
+            _ = try await client.connect()
+            XCTFail("Expected protocol version mismatch")
+        } catch let error as MCPTransportError {
+            guard case .protocolVersionMismatch = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     func testConnectionManagerLifecycle() async {
         let manager = MCPConnectionManager()
         let client = MCPClient(transport: MockMCPTransport())
@@ -70,5 +86,11 @@ final class MCPClientTests: XCTestCase {
         await manager.disconnect(serverID: "mock")
         let remainingIDs = await manager.connectedServerIDs
         XCTAssertTrue(remainingIDs.isEmpty)
+    }
+}
+
+private extension MockMCPTransport {
+    func setInitializeVersion(_ value: String) {
+        initializeVersion = value
     }
 }
