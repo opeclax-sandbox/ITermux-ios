@@ -22,12 +22,17 @@ public actor MCPConnectionManager {
         to configuration: MCPServerConfiguration,
         headers: [String: String] = [:]
     ) async throws -> MCPServerInfo {
+        guard configuration.endpoint.scheme?.lowercased() == "https" ||
+              configuration.endpoint.host == "localhost" ||
+              configuration.endpoint.host == "127.0.0.1" else {
+            throw MCPTransportError.invalidResponse
+        }
         let transport = MCPStreamableHTTPTransport(
             endpoint: configuration.endpoint,
             protocolVersion: configuration.protocolVersion,
             headers: headers
         )
-        let client = MCPClient(transport: transport)
+        let client = MCPClient(transport: transport, protocolVersion: configuration.protocolVersion)
         let serverInfo = try await client.connect()
         clients[configuration.id] = client
         return serverInfo
@@ -41,12 +46,15 @@ public actor MCPConnectionManager {
         clients[serverID]
     }
 
-    public func disconnect(serverID: String) {
-        clients.removeValue(forKey: serverID)
+    public func disconnect(serverID: String) async {
+        guard let client = clients.removeValue(forKey: serverID) else { return }
+        try? await client.close()
     }
 
-    public func disconnectAll() {
+    public func disconnectAll() async {
+        let activeClients = Array(clients.values)
         clients.removeAll()
+        for client in activeClients { try? await client.close() }
     }
 
     public var connectedServerIDs: [String] {
