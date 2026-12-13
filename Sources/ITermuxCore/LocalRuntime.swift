@@ -150,6 +150,28 @@ public final class LocalRuntime {
         }
     }
 
+    /// Reads a regular file only after resolving it inside the app-owned sandbox.
+    public func readFileData(at url: URL) throws -> Data {
+        let target = try validatedURL(url)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            throw RuntimeError.operationFailed("select a file to export")
+        }
+        return try Data(contentsOf: target)
+    }
+
+    /// Imports bytes into the shared LocalRuntime filesystem without exposing an arbitrary path.
+    public func writeFileData(_ data: Data, named name: String, in directory: URL) throws {
+        let parent = try validatedURL(directory)
+        let target = try childURL(named: name, in: parent)
+        guard !fileManager.fileExists(atPath: target.path) else {
+            throw RuntimeError.operationFailed("an item with this name already exists")
+        }
+        guard fileManager.createFile(atPath: target.path, contents: data) else {
+            throw RuntimeError.operationFailed("could not import file")
+        }
+    }
+
     public func readTextFile(at url: URL) throws -> String {
         let target = try validatedURL(url)
         var isDirectory: ObjCBool = false
