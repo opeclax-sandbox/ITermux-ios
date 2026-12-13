@@ -45,8 +45,6 @@ struct ContentView: View {
 private struct TerminalWorkspaceView: View {
     @EnvironmentObject private var engine: TerminalEngine
     @StateObject private var session = PTYSession()
-    @State private var command = ""
-    @FocusState private var commandFocused: Bool
     private let accent = Color.green
 
     var body: some View {
@@ -54,8 +52,8 @@ private struct TerminalWorkspaceView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Terminal").font(.title2.weight(.semibold))
-                    Text("Native macOS PTY · /bin/\(session.shellName)")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Native PTY · \(session.shellName) · \(session.workingDirectory)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Circle().fill(session.isRunning ? Color.green : Color.gray).frame(width: 8, height: 8)
@@ -69,39 +67,14 @@ private struct TerminalWorkspaceView: View {
             }
             .padding(16)
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Text(session.output.isEmpty ? "Starting native shell…" : session.output)
-                        .font(.system(size: 13, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(18)
-                        .id("terminal-output")
+            GeometryReader { geometry in
+                PTYTerminalView(output: session.output) { input in
+                    session.send(input)
                 }
-                .onChange(of: session.output) { _, _ in
-                    proxy.scrollTo("terminal-output", anchor: .bottom)
-                }
+                .onAppear { updateTerminalSize(geometry.size) }
+                .onChange(of: geometry.size) { _, size in updateTerminalSize(size) }
             }
-            Divider()
-            HStack(spacing: 10) {
-                Text("›").font(.system(size: 20, weight: .bold, design: .monospaced)).foregroundStyle(accent)
-                TextField("Run shell command…", text: $command)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13, design: .monospaced))
-                    .focused($commandFocused)
-                    .onSubmit {
-                        session.sendLine(command)
-                        command = ""
-                    }
-                Button("Send") {
-                    session.sendLine(command)
-                    command = ""
-                }
-                .keyboardShortcut(.return, modifiers: [.command])
-                .buttonStyle(.borderedProminent)
-                .disabled(!session.isRunning || command.isEmpty)
-            }
-            .padding(14)
+            .background(Color(nsColor: .textBackgroundColor))
         }
         .background(.background)
         .onAppear { session.start() }
@@ -110,9 +83,15 @@ private struct TerminalWorkspaceView: View {
             ToolbarItemGroup {
                 Button("pwd") { session.sendLine("pwd") }
                 Button("ls") { session.sendLine("ls -la") }
-                Button("Clear") { session.send("clear\n") }
+                Button("Clear") { session.send("clear\r") }
             }
         }
+    }
+
+    private func updateTerminalSize(_ size: CGSize) {
+        let columns = max(20, Int(size.width / 8.0))
+        let rows = max(5, Int(size.height / 17.0))
+        session.resize(columns: columns, rows: rows)
     }
 }
 
