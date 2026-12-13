@@ -7,18 +7,20 @@ public struct MCPServerInfo: Codable, Sendable, Equatable {
 
 public actor MCPClient {
     private let transport: any MCPTransport
+    private let protocolVersion: String
     private var nextID = 1
     public private(set) var serverInfo: MCPServerInfo?
     public private(set) var tools: [MCPTool] = []
 
-    public init(transport: any MCPTransport) {
+    public init(transport: any MCPTransport, protocolVersion: String = "2025-11-25") {
         self.transport = transport
+        self.protocolVersion = protocolVersion
     }
 
     @discardableResult
     public func connect(clientName: String = "ITermux", clientVersion: String = "0.1.0") async throws -> MCPServerInfo {
         let params: MCPJSONValue = .object([
-            "protocolVersion": .string("2025-11-25"),
+            "protocolVersion": .string(protocolVersion),
             "capabilities": .object([:]),
             "clientInfo": .object([
                 "name": .string(clientName),
@@ -27,10 +29,14 @@ public actor MCPClient {
         ])
         let result = try await request("initialize", params: params)
         guard let object = result.objectValue,
-              let version = object["serverInfo"]?.objectValue,
-              let name = version["name"]?.stringValue,
-              let serverVersion = version["version"]?.stringValue else {
+              let negotiatedVersion = object["protocolVersion"]?.stringValue,
+              let server = object["serverInfo"]?.objectValue,
+              let name = server["name"]?.stringValue,
+              let serverVersion = server["version"]?.stringValue else {
             throw MCPTransportError.invalidResponse
+        }
+        guard negotiatedVersion == protocolVersion else {
+            throw MCPTransportError.protocolVersionMismatch(expected: protocolVersion, actual: negotiatedVersion)
         }
         let info = MCPServerInfo(name: name, version: serverVersion)
         serverInfo = info
@@ -46,9 +52,13 @@ public actor MCPClient {
     public func discoverTools() async throws -> [MCPTool] {
         var discovered: [MCPTool] = []
         var cursor: String?
+        var seenCursors = Set<String>()
         repeat {
             var params: [String: MCPJSONValue] = [:]
-            if let cursor { params["cursor"] = .string(cursor) }
+            if let cursor {
+                guard seenCursors.insert(cursor).inserted else { throw MCPTransportError.invalidResponse }
+                params["cursor"] = .string(cursor)
+            }
             let result = try await request("tools/list", params: .object(params))
             guard let object = result.objectValue,
                   case .array(let rawTools)? = object["tools"] else {
@@ -70,6 +80,12 @@ public actor MCPClient {
         let result = try await request("tools/call", params: params)
         let data = try JSONEncoder().encode(result)
         return try JSONDecoder().decode(MCPToolCallResult.self, from: data)
+    }
+
+    public func close() async throws {
+        try await transport.close()
+        tools = []
+        serverInfo = nil
     }
 
     private func request(_ method: String, params: MCPJSONValue?) async throws -> MCPJSONValue {
