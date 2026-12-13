@@ -111,9 +111,27 @@ public final class LocalRuntime {
         let source = try validatedURL(url)
         guard source != rootURL else { throw RuntimeError.operationFailed("cannot rename the sandbox root") }
         let destination = try childURL(named: newName, in: source.deletingLastPathComponent())
+        try moveItem(at: source, to: destination)
+    }
+
+    /// Move an item within the sandbox and keep the active working directory valid.
+    public func moveItem(at sourceURL: URL, to destinationURL: URL) throws {
+        let source = try validatedURL(sourceURL)
+        let destinationParent = try validatedURL(destinationURL.deletingLastPathComponent())
+        let destination = try validatedURL(destinationURL)
+        guard source != rootURL else { throw RuntimeError.operationFailed("cannot move the sandbox root") }
+        var parentIsDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: destinationParent.path, isDirectory: &parentIsDirectory),
+              parentIsDirectory.boolValue else {
+            throw RuntimeError.notDirectory(destinationParent.path)
+        }
         guard !fileManager.fileExists(atPath: destination.path) else {
             throw RuntimeError.operationFailed("an item with this name already exists")
         }
+        guard !destination.path.hasPrefix(source.path + "/") else {
+            throw RuntimeError.operationFailed("cannot move a directory into itself")
+        }
+
         try fileManager.moveItem(at: source, to: destination)
         if currentDirectory == source {
             currentDirectory = destination
@@ -255,8 +273,7 @@ public final class LocalRuntime {
                 if command == "cp" {
                     try fileManager.copyItem(at: sourceURL, to: destinationURL)
                 } else {
-                    try fileManager.moveItem(at: sourceURL, to: destinationURL)
-                    if currentDirectory.path == sourceURL.path { currentDirectory = rootURL }
+                    try moveItem(at: sourceURL, to: destinationURL)
                 }
                 return CommandResult()
             case "rm":
@@ -272,10 +289,7 @@ public final class LocalRuntime {
                 if isDirectory.boolValue && !recursive {
                     throw RuntimeError.operationFailed("is a directory; use rm -r <path>")
                 }
-                try fileManager.removeItem(at: target)
-                if currentDirectory.path == target.path || currentDirectory.path.hasPrefix(target.path + "/") {
-                    currentDirectory = rootURL
-                }
+                try removeItem(at: target)
                 return CommandResult()
             case "clear":
                 return CommandResult(shouldClear: true)

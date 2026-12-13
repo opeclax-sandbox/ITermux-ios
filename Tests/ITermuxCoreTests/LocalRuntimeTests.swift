@@ -122,6 +122,43 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(entries.map(\.name), ["from-terminal.txt"])
     }
 
+    func testTerminalMoveRebasesWorkingDirectoryWhenMovingParentFolder() throws {
+        let (runtime, _) = try makeRuntime()
+        XCTAssertEqual(runtime.execute("mkdir workspace").exitCode, 0)
+        let workspace = runtime.rootURL.appendingPathComponent("workspace", isDirectory: true)
+        try runtime.createDirectory(named: "nested", in: workspace)
+        try runtime.changeDirectory(to: workspace.appendingPathComponent("nested", isDirectory: true))
+
+        let result = runtime.execute("mv workspace archived")
+
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(runtime.execute("pwd").output, ["/archived/nested"])
+    }
+
+    func testTerminalMoveUpdatesWorkingDirectoryWhenMovingCurrentFolder() throws {
+        let (runtime, _) = try makeRuntime()
+        XCTAssertEqual(runtime.execute("mkdir workspace").exitCode, 0)
+        try runtime.changeDirectory(to: runtime.rootURL.appendingPathComponent("workspace", isDirectory: true))
+
+        let result = runtime.execute("mv workspace renamed")
+
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(runtime.execute("pwd").output, ["/renamed"])
+    }
+
+    func testTerminalRemoveParentFolderResetsWorkingDirectory() throws {
+        let (runtime, _) = try makeRuntime()
+        XCTAssertEqual(runtime.execute("mkdir workspace").exitCode, 0)
+        let workspace = runtime.rootURL.appendingPathComponent("workspace", isDirectory: true)
+        try runtime.createDirectory(named: "nested", in: workspace)
+        try runtime.changeDirectory(to: workspace.appendingPathComponent("nested", isDirectory: true))
+
+        let result = runtime.execute("rm -r workspace")
+
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertEqual(runtime.execute("pwd").output, ["/"])
+    }
+
     func testClearReturnsClearSignal() throws {
         let (runtime, _) = try makeRuntime()
         XCTAssertTrue(runtime.execute("clear").shouldClear)
