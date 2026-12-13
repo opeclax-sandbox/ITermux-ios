@@ -10,7 +10,7 @@
 
 - Native macOS app entry point and foreground Dock activation.
 - Sidebar navigation for Terminal, Files, Connections and Settings.
-- Terminal output, command entry, shared command history and local sandbox commands.
+- Native macOS shell session through forkpty, keyboard forwarding, streamed PTY output, Ctrl+C and resize handling.
 - Keyboard menu actions for command focus and help insertion.
 - Shared runtime configuration surfaced in Settings.
 
