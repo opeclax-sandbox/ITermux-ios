@@ -1,39 +1,4 @@
-Đã tìm và mở được playbook phù hợp nhất cho dự án ITermux.
-
-Đã mở thành công
-
-Developer Tools
-
-Idea-to-Design Brainstorming Gate
-
-Phân loại công việc, thiết kế kiến trúc và kiểm soát phê duyệt trước khi viết code.
-
-* Tác giả gốc: obra (Superpowers)
-* Độ khó: Intermediate
-* Thời gian cài đặt: 5 phút
-* Giấy phép: MIT
-* Đường dẫn cài đặt: CLAUDE.md
-
-Trang playbook chính thức⁠￼
-
-Vì sao chọn playbook này?
-
-ITermux là một dự án iOS mới, sử dụng kiến trúc hybrid. Đây là công việc thuộc nhóm Architectural, không phải chỉnh sửa code thông thường.
-
-Playbook này buộc AI phải:
-
-* Khảo sát yêu cầu và kiến trúc trước khi triển khai.
-* Đề xuất 2–3 phương án kiến trúc và phân tích đánh đổi.
-* Thiết kế các module có giao diện độc lập.
-* Xây dựng tài liệu đặc tả kỹ thuật.
-* Chờ phê duyệt thiết kế trước khi lập kế hoạch code.
-
-Lưu ý: Đây là playbook kiểm soát quy trình thiết kế, không phải một kiến trúc terminal iOS hoàn chỉnh.
-
-Toàn bộ template gốc
-
-Nội dung dưới đây được giữ đầy đủ theo playbook đã mở, bao gồm thông báo bản quyền MIT.
-
+#
 <!--
   ccplaybooks:idea-to-design-brainstorming-gate
   Installed from https://www.claudecodehq.com/playbooks/idea-to-design-brainstorming-gate
