@@ -28,10 +28,12 @@ public enum MCPTransportError: Error, LocalizedError, Sendable {
 public protocol MCPTransport: Sendable {
     func send(method: String, params: MCPJSONValue?, id: Int) async throws -> MCPJSONValue
     func notify(method: String, params: MCPJSONValue?) async throws
+    func markInitialized() async
     func close() async throws
 }
 
 public extension MCPTransport {
+    func markInitialized() async {}
     func close() async throws {}
 }
 
@@ -41,6 +43,7 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
     private let additionalHeaders: [String: String]
     private let protocolVersion: String
     private var sessionID: String?
+    private var isInitialized = false
 
     public init(
         endpoint: URL,
@@ -87,12 +90,18 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
         _ = try await post(requestData, expectedResponseID: nil)
     }
 
+    public func markInitialized() async {
+        isInitialized = true
+    }
+
     public func close() async throws {
         guard let sessionID else { return }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "DELETE"
         request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
-        request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        if isInitialized {
+            request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        }
         for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
         let (_, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw MCPTransportError.invalidResponse }
@@ -110,7 +119,9 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
         request.httpBody = data
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-        request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        if isInitialized {
+            request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        }
         if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id") }
         for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
 
