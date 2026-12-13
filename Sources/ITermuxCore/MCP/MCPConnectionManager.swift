@@ -17,6 +17,22 @@ public actor MCPConnectionManager {
 
     public init() {}
 
+    @discardableResult
+    public func connect(
+        to configuration: MCPServerConfiguration,
+        headers: [String: String] = [:]
+    ) async throws -> MCPServerInfo {
+        let transport = MCPStreamableHTTPTransport(
+            endpoint: configuration.endpoint,
+            protocolVersion: configuration.protocolVersion,
+            headers: headers
+        )
+        let client = MCPClient(transport: transport)
+        let serverInfo = try await client.connect()
+        clients[configuration.id] = client
+        return serverInfo
+    }
+
     public func register(_ client: MCPClient, for serverID: String) {
         clients[serverID] = client
     }
