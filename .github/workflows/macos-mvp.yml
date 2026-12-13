@@ -2,7 +2,7 @@ name: macOS MVP
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, itermux/v0.1-local-runtime]
   push:
     branches: [itermux/macos-hybrid-mvp]
 
