@@ -32,7 +32,8 @@ A GitHub Actions Simulator build does not validate a physical iPhone. Complete t
 - [ ] Verify SwiftUI command entry remains usable with the SwiftTerm renderer.
 
 ## SSH/SFTP release gate
-- [ ] Implement concrete SSH transport and verify server host keys (no trust-on-first-use without a clear user confirmation flow).
+- [ ] Connect the concrete SSH transport to `SSHHostKeyTrustStore`; show the SHA-256 fingerprint and require explicit user confirmation for first trust. A changed fingerprint must block the connection until the user explicitly reviews and replaces the pin.
+- [ ] Verify the host-key trust store persists fingerprints in the dedicated device-only Keychain service and never silently accepts unknown or changed keys.
 - [ ] Test password and public-key authentication.
 - [ ] Verify private-key data is stored only in Keychain with device-only accessibility.
 - [ ] Open PTY, resize it on rotation, stream output, send input, and close cleanly.
