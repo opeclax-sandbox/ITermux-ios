@@ -7,6 +7,8 @@ public enum MCPTransportError: Error, LocalizedError, Sendable {
     case invalidResponse
     case httpStatus(Int, String)
     case missingJSONRPCResponse
+    case invalidResponseID(expected: Int, actual: Int?)
+    case protocolVersionMismatch(expected: String, actual: String)
     case remoteError(code: Int, message: String)
 
     public var errorDescription: String? {
@@ -14,6 +16,10 @@ public enum MCPTransportError: Error, LocalizedError, Sendable {
         case .invalidResponse: return "The MCP server returned an invalid response."
         case .httpStatus(let code, let body): return "MCP HTTP error \(code): \(body)"
         case .missingJSONRPCResponse: return "The MCP server did not return a JSON-RPC response."
+        case .invalidResponseID(let expected, let actual):
+            return "MCP response ID mismatch (expected \(expected), received \(actual.map(String.init) ?? "none"))."
+        case .protocolVersionMismatch(let expected, let actual):
+            return "MCP protocol version mismatch (expected \(expected), received \(actual))."
         case .remoteError(let code, let message): return "MCP error \(code): \(message)"
         }
     }
@@ -22,6 +28,11 @@ public enum MCPTransportError: Error, LocalizedError, Sendable {
 public protocol MCPTransport: Sendable {
     func send(method: String, params: MCPJSONValue?, id: Int) async throws -> MCPJSONValue
     func notify(method: String, params: MCPJSONValue?) async throws
+    func close() async throws
+}
+
+public extension MCPTransport {
+    func close() async throws {}
 }
 
 public actor MCPStreamableHTTPTransport: MCPTransport {
@@ -50,8 +61,8 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
             "method": .string(method)
         ]
         if let params { body["params"] = params }
-        let data = try JSONEncoder().encode(MCPJSONValue.object(body))
-        let responseData = try await post(data)
+        let requestData = try JSONEncoder().encode(MCPJSONValue.object(body))
+        let responseData = try await post(requestData, expectedResponseID: id)
         guard let envelope = try JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
             throw MCPTransportError.missingJSONRPCResponse
         }
@@ -72,10 +83,28 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
             "method": .string(method)
         ]
         if let params { body["params"] = params }
-        _ = try await post(JSONEncoder().encode(MCPJSONValue.object(body)))
+        let requestData = try JSONEncoder().encode(MCPJSONValue.object(body))
+        _ = try await post(requestData, expectedResponseID: nil)
     }
 
-    private func post(_ data: Data) async throws -> Data {
+    public func close() async throws {
+        guard let sessionID else { return }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "DELETE"
+        request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
+        request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
+        let (_, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw MCPTransportError.invalidResponse }
+        // 404 means the server has already expired the session; 405 means
+        // session termination is not supported by that server.
+        guard (200..<300).contains(http.statusCode) || http.statusCode == 404 || http.statusCode == 405 else {
+            throw MCPTransportError.httpStatus(http.statusCode, "Session termination failed")
+        }
+        self.sessionID = nil
+    }
+
+    private func post(_ data: Data, expectedResponseID: Int?) async throws -> Data {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.httpBody = data
@@ -85,28 +114,50 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
         if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id") }
         for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
 
-        let (data, response) = try await session.data(for: request)
+        let (responseBody, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw MCPTransportError.invalidResponse }
         if let value = http.value(forHTTPHeaderField: "MCP-Session-Id") { sessionID = value }
-        if let negotiated = http.value(forHTTPHeaderField: "MCP-Protocol-Version"), negotiated != protocolVersion {
-            // The server-selected version is retained by the connection manager for diagnostics;
-            // requests continue using the configured version until a reconnect is negotiated.
-        }
         guard (200..<300).contains(http.statusCode) else {
-            throw MCPTransportError.httpStatus(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+            throw MCPTransportError.httpStatus(http.statusCode, String(data: responseBody, encoding: .utf8) ?? "")
         }
-        if let contentType = http.value(forHTTPHeaderField: "Content-Type"),
-           contentType.lowercased().contains("text/event-stream") {
-            let text = String(data: data, encoding: .utf8) ?? ""
-            let payload = text.split(separator: "\n").compactMap { line -> String? in
-                let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                return trimmed.hasPrefix("data:") ? String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespaces) : nil
-            }.last
-            guard let payload, let eventData = payload.data(using: .utf8) else {
-                throw MCPTransportError.missingJSONRPCResponse
+
+        guard let expectedResponseID else { return responseBody }
+        let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        if contentType.contains("text/event-stream") {
+            return try Self.responseFromEventStream(responseBody, expectedID: expectedResponseID)
+        }
+        guard !responseBody.isEmpty else { throw MCPTransportError.missingJSONRPCResponse }
+        try Self.validateResponseID(in: responseBody, expectedID: expectedResponseID)
+        return responseBody
+    }
+
+    private static func responseFromEventStream(_ data: Data, expectedID: Int) throws -> Data {
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw MCPTransportError.missingJSONRPCResponse
+        }
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        for frame in normalized.components(separatedBy: "\n\n") {
+            let dataLines = frame.split(separator: "\n").compactMap { line -> String? in
+                let value = String(line)
+                guard value.hasPrefix("data:") else { return nil }
+                return String(value.dropFirst(5)).trimmingCharacters(in: .whitespaces)
             }
-            return eventData
+            guard !dataLines.isEmpty,
+                  let payload = dataLines.joined(separator: "\n").data(using: .utf8) else { continue }
+            if (try? validateResponseID(in: payload, expectedID: expectedID)) != nil {
+                return payload
+            }
         }
-        return data
+        throw MCPTransportError.missingJSONRPCResponse
+    }
+
+    private static func validateResponseID(in data: Data, expectedID: Int) throws {
+        guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw MCPTransportError.missingJSONRPCResponse
+        }
+        let actual = (envelope["id"] as? NSNumber)?.intValue
+        guard actual == expectedID else {
+            throw MCPTransportError.invalidResponseID(expected: expectedID, actual: actual)
+        }
     }
 }
