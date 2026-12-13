@@ -1,10 +1,11 @@
-import Citadel
+@preconcurrency import Citadel
 import Foundation
 
 public enum CitadelSSHTransportError: Error, LocalizedError, Sendable {
     case alreadyConnected
     case notConnected
     case invalidPasswordEncoding
+    case unsupportedPrivateKeyAuthentication
     case ptyUnavailableInPinnedCitadelRelease
 
     public var errorDescription: String? {
@@ -15,6 +16,8 @@ public enum CitadelSSHTransportError: Error, LocalizedError, Sendable {
             return "No SSH session is connected."
         case .invalidPasswordEncoding:
             return "The saved password is not valid UTF-8."
+        case .unsupportedPrivateKeyAuthentication:
+            return "Private-key authentication is not implemented in this build."
         case .ptyUnavailableInPinnedCitadelRelease:
             return "Citadel 0.12.1 marks its interactive PTY API as macOS-only. ITermux will not silently downgrade to a non-interactive shell."
         }
@@ -46,9 +49,10 @@ public actor CitadelSSHTransport: SSHTransport {
         try host.validate()
 
         // v0.2 currently provisions password credentials in Keychain. Private
-        // key authentication is kept explicit rather than guessing a key format.
+        // key authentication remains unavailable until its key format and
+        // signing flow are implemented explicitly.
         guard privateKey == nil else {
-            throw CitadelSSHTransportError.invalidPasswordEncoding
+            throw CitadelSSHTransportError.unsupportedPrivateKeyAuthentication
         }
         let secret = try keychain.load(for: host.credentialIdentifier)
         guard let password = String(data: secret, encoding: .utf8), !password.isEmpty else {
