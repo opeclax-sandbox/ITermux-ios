@@ -27,6 +27,7 @@ final class PTYSession: ObservableObject {
         }
         masterFD = fd
         childPID = pid
+        _ = itermux_pty_resize(fd, 80, 24)
         shellName = URL(fileURLWithPath: shell).lastPathComponent
         isRunning = true
         append("ITermux macOS · \(shellName) · \(workingDirectory)\r\n")
