@@ -62,7 +62,6 @@ private struct TerminalWorkspaceView: View {
                 Button("Restart") { session.stop(); session.start() }
                     .disabled(session.isRunning)
                 Button("Ctrl+C") { session.interrupt() }
-                    .keyboardShortcut(".", modifiers: [.control])
                     .disabled(!session.isRunning)
             }
             .padding(16)
