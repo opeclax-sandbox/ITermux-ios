@@ -7,8 +7,16 @@ let package = Package(
     products: [
         .library(name: "ITermuxCore", targets: ["ITermuxCore"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0")
+    ],
     targets: [
-        .target(name: "ITermuxCore"),
+        .target(
+            name: "ITermuxCore",
+            dependencies: [
+                .product(name: "SwiftTerm", package: "SwiftTerm")
+            ]
+        ),
         .testTarget(name: "ITermuxCoreTests", dependencies: ["ITermuxCore"])
     ]
 )
