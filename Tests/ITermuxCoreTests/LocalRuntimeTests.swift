@@ -43,3 +43,39 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertTrue(runtime.execute("clear").shouldClear)
     }
 }
+
+final class SSHHostKeyTrustTests: XCTestCase {
+    func testFingerprintUsesSHA256AndIsStable() {
+        let key = Data("host-key".utf8)
+        let fingerprint = SSHHostKeyFingerprint.make(from: key)
+        XCTAssertEqual(fingerprint, "SHA256:CfEOS9w3pHE4KlqjcQFwWyWMmyRvvPoehydyMhTxpzg")
+        XCTAssertEqual(fingerprint, SSHHostKeyFingerprint.make(from: key))
+    }
+
+    func testUnknownHostIsNotAutomaticallyTrusted() {
+        let decision = SSHHostKeyTrustEvaluator.evaluate(
+            presented: "SHA256:new",
+            previouslyTrusted: nil
+        )
+        XCTAssertEqual(decision, .unknown(fingerprint: "SHA256:new"))
+    }
+
+    func testMatchingFingerprintIsTrusted() {
+        let decision = SSHHostKeyTrustEvaluator.evaluate(
+            presented: "SHA256:known",
+            previouslyTrusted: "SHA256:known"
+        )
+        XCTAssertEqual(decision, .trusted(fingerprint: "SHA256:known"))
+    }
+
+    func testChangedFingerprintIsReportedInsteadOfSilentlyAccepted() {
+        let decision = SSHHostKeyTrustEvaluator.evaluate(
+            presented: "SHA256:new",
+            previouslyTrusted: "SHA256:old"
+        )
+        XCTAssertEqual(
+            decision,
+            .changed(previous: "SHA256:old", presented: "SHA256:new")
+        )
+    }
+}
