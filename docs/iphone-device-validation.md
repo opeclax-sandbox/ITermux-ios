@@ -11,6 +11,14 @@ A GitHub Actions Simulator build does not validate a physical iPhone. Complete t
 - [ ] Rotate device and verify terminal layout and text selection.
 - [ ] Test VoiceOver labels and Dynamic Type behavior.
 
+## Terminal text selection and clipboard
+- [ ] Long-press terminal output to enter native text selection; drag handles to select an exact range across lines.
+- [ ] Confirm selected text is visibly highlighted and selection handles remain usable while scrolling.
+- [ ] Confirm finishing a selection copies the selected text to the iOS system clipboard.
+- [ ] Long-press and use Select All, Copy and Paste from the native context menu where applicable.
+- [ ] Paste text into the terminal command field and confirm Unicode, spaces and newlines are handled safely.
+- [ ] Verify copy/paste does not execute pasted commands automatically; user must explicitly submit a command.
+
 ## Local Files
 - [ ] Create directory and file with `mkdir` and `touch`.
 - [ ] Confirm Files tab refresh shows both entries.
