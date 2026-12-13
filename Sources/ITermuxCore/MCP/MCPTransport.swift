@@ -98,11 +98,11 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
         guard let sessionID else { return }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "DELETE"
+        for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
         request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id")
         if isInitialized {
             request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
         }
-        for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
         let (_, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw MCPTransportError.invalidResponse }
         // 404 means the server has already expired the session; 405 means
@@ -117,13 +117,13 @@ public actor MCPStreamableHTTPTransport: MCPTransport {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.httpBody = data
+        for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
         if isInitialized {
             request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
         }
         if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "MCP-Session-Id") }
-        for (key, value) in additionalHeaders { request.setValue(value, forHTTPHeaderField: key) }
 
         let (responseBody, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw MCPTransportError.invalidResponse }
