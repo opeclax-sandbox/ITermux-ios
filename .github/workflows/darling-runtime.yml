@@ -22,7 +22,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check host requirements
-        id: host
         shell: bash
         run: |
           set -euo pipefail
