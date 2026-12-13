@@ -35,5 +35,6 @@ jobs:
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -skipPackagePluginValidation \
+            CONFIGURATION_BUILD_DIR="$(BUILD_DIR)/$(CONFIGURATION)" \
             CODE_SIGNING_ALLOWED=NO \
             build
