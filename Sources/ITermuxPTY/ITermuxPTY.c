@@ -20,6 +20,7 @@ int itermux_pty_spawn(const char *shell_path, const char *working_directory, int
             dprintf(STDERR_FILENO, "ITermux: cannot change directory: %s\r\n", strerror(errno));
         setenv("TERM", "xterm-256color", 1);
         setenv("COLORTERM", "truecolor", 1);
+        setenv("TERM_PROGRAM", "ITermux", 1);
         execl(shell_path, shell_path, "-l", (char *)NULL);
         dprintf(STDERR_FILENO, "ITermux: cannot start shell %s: %s\r\n", shell_path, strerror(errno));
         _exit(127);
