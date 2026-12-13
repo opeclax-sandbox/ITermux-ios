@@ -65,8 +65,10 @@ final class MCPClientTests: XCTestCase {
         let manager = MCPConnectionManager()
         let client = MCPClient(transport: MockMCPTransport())
         await manager.register(client, for: "mock")
-        XCTAssertEqual(await manager.connectedServerIDs, ["mock"])
+        let registeredIDs = await manager.connectedServerIDs
+        XCTAssertEqual(registeredIDs, ["mock"])
         await manager.disconnect(serverID: "mock")
-        XCTAssertTrue(await manager.connectedServerIDs.isEmpty)
+        let remainingIDs = await manager.connectedServerIDs
+        XCTAssertTrue(remainingIDs.isEmpty)
     }
 }
