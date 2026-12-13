@@ -52,6 +52,30 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.execute("pwd").output, ["/workspace"])
     }
 
+
+    func testFileTransferRejectsOversizedExportBeforeReadingBytes() throws {
+        let (runtime, root) = try makeRuntime()
+        let file = root.appendingPathComponent("large.bin")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data()))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(LocalRuntime.maxFileTransferBytes + 1))
+        try handle.close()
+
+        XCTAssertThrowsError(try runtime.readFileData(at: file)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("20 MB"))
+        }
+    }
+
+    func testFileTransferRejectsOversizedImportData() throws {
+        let (runtime, _) = try makeRuntime()
+        let oversized = Data(count: LocalRuntime.maxFileTransferBytes + 1)
+
+        XCTAssertThrowsError(try runtime.writeFileData(oversized, named: "large.bin", in: runtime.rootURL)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("20 MB"))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: runtime.rootURL.appendingPathComponent("large.bin").path))
+    }
+
     func testFilesAPIRejectsPathsOutsideSandbox() throws {
         let (runtime, _) = try makeRuntime()
         let outside = FileManager.default.temporaryDirectory.appendingPathComponent("outside.txt")
