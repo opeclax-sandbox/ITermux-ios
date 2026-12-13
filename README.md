@@ -1,35 +1,46 @@
 # ITermux
 
-ITermux là ứng dụng terminal độc lập cho iPhone/iOS, lấy cảm hứng từ Termux nhưng tuân thủ sandbox và mô hình bảo mật của Apple.
+ITermux is a native iOS terminal app with a hybrid architecture: a sandboxed offline local command runtime and, in a later milestone, SSH access to real Linux hosts.
 
-> Trạng thái: tài liệu kiến trúc và kế hoạch MVP. Chưa có Xcode project, source code hoặc bản build.
+> Current milestone: v0.1 Local Runtime scaffold. SSH is not implemented yet. This repository has not been built or signed in Xcode in the current environment.
 
-## Mục tiêu
-- Local mode: chạy bộ lệnh tích hợp trong app sandbox, không cần Internet.
-- SSH mode: kết nối Linux host và chạy shell tương tác qua PTY.
-- Một giao diện terminal thống nhất, phân biệt rõ LOCAL và REMOTE.
-- Không cần backend do dự án vận hành.
+## v0.1 features
+- SwiftUI iOS app with Terminal, Files, Connections and Settings tabs.
+- Local built-in command interpreter: help, pwd, ls, cd, mkdir, touch, cat, echo, cp, mv, rm, clear.
+- Local file operations confined to the app's ITermux documents directory.
+- Command history navigation, bounded terminal scrollback and error output.
+- Swift Package core with XCTest source.
 
-## Tài liệu
-- [Kiến trúc](docs/ARCHITECTURE.md)
-- [Kế hoạch MVP](docs/MVP_PLAN.md)
-- [Đặc tả sản phẩm/UI](docs/PRODUCT_SPEC.md)
-- [Bảo mật](docs/SECURITY.md)
-- [Kiểm thử/nghiệm thu](docs/TESTING.md)
-- [Hướng dẫn phát triển](docs/DEVELOPMENT.md)
-- [ADR 0001 — Hybrid Runtime](docs/ADR/0001-hybrid-runtime.md)
+## Open the app
+1. Open `ITermux.xcodeproj` in Xcode 16 or later.
+2. Select the `ITermux` scheme and an iOS 17+ simulator or connected iPhone.
+3. Choose a valid signing team for a physical device.
+4. Build and run.
 
-## Công nghệ định hướng
-Swift 6, SwiftUI, SwiftTerm, SwiftData, iOS Keychain và SSH transport tương thích iOS. Phiên bản dependency phải được kiểm chứng trong Xcode trước khi khóa.
+The app uses a local Swift package at the repository root (`Package.swift`); no SSH server or backend is required for v0.1.
 
-## Giới hạn nền tảng
-iOS không cung cấp Linux kernel hoặc môi trường Android/Termux. Local mode là shell/runtime giới hạn do ITermux cung cấp trong sandbox; chương trình và lệnh Linux tổng quát chạy trên máy chủ từ xa qua SSH.
+## Run core tests
+From a Mac with Swift 6 toolchain:
 
-## Trạng thái
-| Hạng mục | Trạng thái |
-|---|---|
-| Kiến trúc, MVP, UI, security, test docs | Đã tài liệu hóa |
-| Xcode project / source code | Chưa triển khai |
-| CI / build / TestFlight | Chưa thiết lập |
+```bash
+swift test
+```
 
-Xem [LICENSE](LICENSE). Dependency bên thứ ba phải được rà soát license và attribution trước khi phân phối.
+## Local command examples
+```sh
+help
+pwd
+mkdir notes
+touch notes/todo.txt
+ls notes
+cat notes/todo.txt
+echo hello ITermux
+```
+
+Absolute-looking paths are interpreted relative to the ITermux sandbox root. Path traversal outside that root is rejected. The local interpreter is intentionally not a POSIX shell: no pipes, redirection, shell expansion, package manager, Linux kernel, root access or arbitrary executable launching.
+
+## Architecture
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MVP_PLAN.md](docs/MVP_PLAN.md) and [docs/SECURITY.md](docs/SECURITY.md). The SSH runtime, PTY, host-key verification and SFTP remain future work.
+
+## License
+See [LICENSE](LICENSE). Third-party dependency licenses and attribution must be reviewed before adding dependencies.
