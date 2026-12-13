@@ -15,7 +15,10 @@
 | mkdir/touch | Existing path, nested path, permission error |
 | cp/mv | Same source/destination, overwrite policy |
 | rm | File, directory policy, confirmation |
-| Security | ../, absolute path, symlink escape |
+| Security | ../, absolute path, symlink escape; symlinks hidden from Files listing |
+| Files API | Create/read/write/rename/delete, invalid names, duplicate names |
+| Files sync | Terminal touch/mkdir/mv/rm reflected in Files after command output |
+| Directory state | Rename current/parent directory; delete current directory resets to root |
 | Output | stdout, stderr, exit code, large output bounds |
 
 Expected: không thao tác nào đọc/ghi ngoài local root.
@@ -43,6 +46,9 @@ Expected: lỗi có hướng xử lý; host verification không bị tắt âm t
 - Fingerprint confirmation rõ ràng.
 - Keyboard toolbar gửi đúng control sequences.
 - Font size và scrollback settings áp dụng.
+- File browser refreshes after Terminal output while the Files tab remains mounted.
+- Create, edit, rename, delete files/folders; verify confirmation and error states.
+- Symlink entries are omitted from the browser; direct access outside sandbox is rejected.
 - File import/export dùng document picker.
 
 ## 5. Performance/reliability
