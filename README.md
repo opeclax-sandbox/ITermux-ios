@@ -1,3 +1,4 @@
+![image](https://github.com/user-attachments/assets/5268d38a-7686-4e00-ac14-92ce0c8191ad)
 # ITermux
 
 ITermux is a native iOS terminal app with a hybrid architecture: a sandboxed offline local command runtime and, in a later milestone, SSH access to real Linux hosts.
