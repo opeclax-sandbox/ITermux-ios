@@ -48,9 +48,6 @@ public actor CitadelSSHTransport: SSHTransport {
         guard client == nil else { throw CitadelSSHTransportError.alreadyConnected }
         try host.validate()
 
-        // v0.2 currently provisions password credentials in Keychain. Private
-        // key authentication remains unavailable until its key format and
-        // signing flow are implemented explicitly.
         guard privateKey == nil else {
             throw CitadelSSHTransportError.unsupportedPrivateKeyAuthentication
         }
@@ -76,11 +73,15 @@ public actor CitadelSSHTransport: SSHTransport {
 
     public func openPTY(columns: Int, rows: Int) async throws -> any PTYSession {
         guard client != nil else { throw CitadelSSHTransportError.notConnected }
-        // Citadel 0.12.1 exposes withPTY only under macOS 15 availability.
-        // Do not fake an interactive session on iOS; PTY is gated until the
-        // dependency exposes a supported iOS API or a NIOSSH channel adapter
-        // is implemented and device-tested.
+        // PTY remains explicitly gated: Citadel 0.12.1 marks withPTY as
+        // macOS 15-only. A NIOSSH channel adapter is required for iOS.
         throw CitadelSSHTransportError.ptyUnavailableInPinnedCitadelRelease
+    }
+
+    /// Opens the SFTP adapter for the currently authenticated SSH connection.
+    public func openSFTPClient() throws -> CitadelSFTPClient {
+        guard let active = client else { throw CitadelSSHTransportError.notConnected }
+        return CitadelSFTPClient(sshClient: active)
     }
 
     public func disconnect() async {
