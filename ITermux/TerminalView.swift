@@ -129,105 +129,26 @@ struct TerminalView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
-            Spacer()
-            Text("v0.1")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.tertiary)
-        }
-    }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .background(Color(uiColor: .secondarySystemBackground))
 
-    private var consoleOutput: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    ForEach(engine.lines) { line in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            if line.kind == .command {
-                                Text("›")
-                                    .foregroundStyle(accent)
-                                    .fontWeight(.bold)
-                            } else {
-                                Text(" ")
-                            }
+            SwiftTermSurface(lines: engine.lines)
+                .background(Color.black)
+                .accessibilityLabel("Terminal emulator output")
 
-                            Text(line.text.isEmpty ? " " : line.text)
-                                .font(.system(size: 13, weight: .regular, design: .monospaced))
-                                .foregroundStyle(color(for: line.kind))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .id(line.id)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: engine.lines.count) { _, _ in
-                if let last = engine.lines.last {
-                    withAnimation(.easeOut(duration: 0.18)) {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
-            }
-        }
-    }
-
-    private var sessionOverview: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("WORKSPACE")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .tracking(1.2)
-                        .foregroundStyle(accent)
-                    Text("Local session")
-                        .font(.system(size: 23, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("A sandboxed command environment on this device.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack(spacing: 10) {
-                    metricCard(
-                        title: "Output lines",
-                        value: String(engine.lines.count),
-                        symbol: "text.alignleft"
-                    )
-                    metricCard(
-                        title: "Runtime",
-                        value: "Local",
-                        symbol: "iphone"
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 9) {
-                    Label("Working directory", systemImage: "folder")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text(engine.runtime.promptPath)
-                        .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(panelBackground, in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "lock.shield")
-                        .foregroundStyle(accent)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Sandbox protection")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                        Text("Local file operations stay inside the ITermux documents directory. This milestone does not provide a Linux kernel, root access, or arbitrary executable launching.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            HStack(spacing: 8) {
+                Text("›").font(.system(.title2, design: .monospaced, weight: .bold)).foregroundStyle(.green)
+                TextField("Enter command…", text: $engine.input)
+                    .font(.system(size: 14, design: .monospaced))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($inputFocused)
+                    .onSubmit { engine.submit() }
+                    .accessibilityLabel("Terminal command")
+                Button(action: engine.submit) {
+                    Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(.green)
                 }
                 .padding(13)
                 .background(panelBackground, in: RoundedRectangle(cornerRadius: 12))
