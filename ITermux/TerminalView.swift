@@ -61,7 +61,7 @@ struct TerminalView: View {
 
             HStack(spacing: 0) {
                 keyButton("TAB") { engine.insert("    ") }
-                keyButton("CTRL+C") { engine.cancelInput() }
+                keyButton("CANCEL") { engine.cancelInput() }
                 keyButton("↑") { engine.historyPrevious() }
                 keyButton("↓") { engine.historyNext() }
                 keyButton("help") { engine.insert("help") }

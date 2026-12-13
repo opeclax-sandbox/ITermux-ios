@@ -16,6 +16,15 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.execute("ls").output, ["docs"])
     }
 
+    func testCdWithoutArgumentReturnsToSandboxRoot() throws {
+        let (runtime, _) = try makeRuntime()
+        XCTAssertEqual(runtime.execute("mkdir docs").exitCode, 0)
+        XCTAssertEqual(runtime.execute("cd docs").exitCode, 0)
+        XCTAssertEqual(runtime.promptPath, "/docs")
+        XCTAssertEqual(runtime.execute("cd").exitCode, 0)
+        XCTAssertEqual(runtime.promptPath, "/")
+    }
+
     func testTouchAndCat() throws {
         let (runtime, _) = try makeRuntime()
         XCTAssertEqual(runtime.execute("touch hello.txt").exitCode, 0)
