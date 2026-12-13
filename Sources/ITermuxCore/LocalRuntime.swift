@@ -14,6 +14,16 @@ public struct CommandResult: Equatable, Sendable {
     }
 }
 
+public struct RuntimeFileEntry: Identifiable, Equatable, Sendable {
+    public let url: URL
+    public let isDirectory: Bool
+    public let byteCount: Int64
+    public let modifiedAt: Date?
+
+    public var id: String { url.path }
+    public var name: String { url.lastPathComponent }
+}
+
 /// Offline command runtime. All filesystem access is confined to rootURL.
 /// This is a built-in command interpreter, not a Linux shell or POSIX environment.
 @MainActor
@@ -34,6 +44,150 @@ public final class LocalRuntime {
     public var promptPath: String {
         let relative = currentDirectory.path.replacingOccurrences(of: rootURL.path, with: "")
         return relative.isEmpty ? "/" : relative
+    }
+
+    // MARK: - Shared sandbox filesystem API
+
+    public func listDirectory(at directory: URL? = nil) throws -> [RuntimeFileEntry] {
+        let target = try validatedURL(directory ?? currentDirectory)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw RuntimeError.notDirectory(target.path)
+        }
+        let urls = try fileManager.contentsOfDirectory(
+            at: target,
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        var entries: [RuntimeFileEntry] = []
+        for url in urls {
+            // Do not expose symlinks in the browser: even an in-sandbox link can
+            // alias another entry, while an escaping link must never be traversed.
+            let linkValues = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+            guard linkValues.isSymbolicLink != true else { continue }
+
+            let safeURL = try validatedURL(url)
+            let values = try safeURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
+            entries.append(RuntimeFileEntry(
+                url: safeURL,
+                isDirectory: values.isDirectory ?? false,
+                byteCount: Int64(values.fileSize ?? 0),
+                modifiedAt: values.contentModificationDate
+            ))
+        }
+        return entries.sorted {
+            if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    public func changeDirectory(to directory: URL) throws {
+        let target = try validatedURL(directory)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw RuntimeError.notDirectory(target.path)
+        }
+        currentDirectory = target
+    }
+
+    public func createFile(named name: String, in directory: URL) throws {
+        let parent = try validatedURL(directory)
+        let target = try childURL(named: name, in: parent)
+        guard !fileManager.fileExists(atPath: target.path) else {
+            throw RuntimeError.operationFailed("an item with this name already exists")
+        }
+        guard fileManager.createFile(atPath: target.path, contents: Data()) else {
+            throw RuntimeError.operationFailed("could not create file")
+        }
+    }
+
+    public func createDirectory(named name: String, in directory: URL) throws {
+        let parent = try validatedURL(directory)
+        let target = try childURL(named: name, in: parent)
+        try fileManager.createDirectory(at: target, withIntermediateDirectories: false)
+    }
+
+    public func renameItem(at url: URL, to newName: String) throws {
+        let source = try validatedURL(url)
+        guard source != rootURL else { throw RuntimeError.operationFailed("cannot rename the sandbox root") }
+        let destination = try childURL(named: newName, in: source.deletingLastPathComponent())
+        try moveItem(at: source, to: destination)
+    }
+
+    /// Move an item within the sandbox and keep the active working directory valid.
+    public func moveItem(at sourceURL: URL, to destinationURL: URL) throws {
+        let source = try validatedURL(sourceURL)
+        let destinationParent = try validatedURL(destinationURL.deletingLastPathComponent())
+        let destination = try validatedURL(destinationURL)
+        guard source != rootURL else { throw RuntimeError.operationFailed("cannot move the sandbox root") }
+        var parentIsDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: destinationParent.path, isDirectory: &parentIsDirectory),
+              parentIsDirectory.boolValue else {
+            throw RuntimeError.notDirectory(destinationParent.path)
+        }
+        guard !fileManager.fileExists(atPath: destination.path) else {
+            throw RuntimeError.operationFailed("an item with this name already exists")
+        }
+        guard !destination.path.hasPrefix(source.path + "/") else {
+            throw RuntimeError.operationFailed("cannot move a directory into itself")
+        }
+
+        try fileManager.moveItem(at: source, to: destination)
+        if currentDirectory == source {
+            currentDirectory = destination
+        } else if currentDirectory.path.hasPrefix(source.path + "/") {
+            let suffix = String(currentDirectory.path.dropFirst(source.path.count + 1))
+            currentDirectory = destination.appendingPathComponent(suffix, isDirectory: true)
+        }
+    }
+
+    public func removeItem(at url: URL) throws {
+        let target = try validatedURL(url)
+        guard target != rootURL else { throw RuntimeError.operationFailed("refusing to remove the local root") }
+        try fileManager.removeItem(at: target)
+        if currentDirectory == target || currentDirectory.path.hasPrefix(target.path + "/") {
+            currentDirectory = rootURL
+        }
+    }
+
+    public func readTextFile(at url: URL) throws -> String {
+        let target = try validatedURL(url)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            throw RuntimeError.operationFailed("select a file to read")
+        }
+        let data = try Data(contentsOf: target)
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw RuntimeError.operationFailed("file is not valid UTF-8 text")
+        }
+        return text
+    }
+
+    public func writeTextFile(_ text: String, at url: URL) throws {
+        let target = try validatedURL(url)
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: target.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            throw RuntimeError.operationFailed("select an existing file to edit")
+        }
+        try Data(text.utf8).write(to: target, options: .atomic)
+    }
+
+    private func childURL(named name: String, in parent: URL) throws -> URL {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != ".", trimmed != "..",
+              !trimmed.contains("/"), !trimmed.contains("\\") else {
+            throw RuntimeError.operationFailed("enter a valid single file or folder name")
+        }
+        return try validatedURL(parent.appendingPathComponent(trimmed))
+    }
+
+    private func validatedURL(_ url: URL) throws -> URL {
+        let candidate = url.standardizedFileURL.resolvingSymlinksInPath()
+        let rootPath = rootURL.path
+        guard candidate.path == rootPath || candidate.path.hasPrefix(rootPath + "/") else {
+            throw RuntimeError.outsideSandbox
+        }
+        return candidate
     }
 
     public func execute(_ source: String) -> CommandResult {
@@ -119,8 +273,7 @@ public final class LocalRuntime {
                 if command == "cp" {
                     try fileManager.copyItem(at: sourceURL, to: destinationURL)
                 } else {
-                    try fileManager.moveItem(at: sourceURL, to: destinationURL)
-                    if currentDirectory.path == sourceURL.path { currentDirectory = rootURL }
+                    try moveItem(at: sourceURL, to: destinationURL)
                 }
                 return CommandResult()
             case "rm":
@@ -136,10 +289,7 @@ public final class LocalRuntime {
                 if isDirectory.boolValue && !recursive {
                     throw RuntimeError.operationFailed("is a directory; use rm -r <path>")
                 }
-                try fileManager.removeItem(at: target)
-                if currentDirectory.path == target.path || currentDirectory.path.hasPrefix(target.path + "/") {
-                    currentDirectory = rootURL
-                }
+                try removeItem(at: target)
                 return CommandResult()
             case "clear":
                 return CommandResult(shouldClear: true)
