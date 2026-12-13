@@ -2,6 +2,11 @@ name: Darling Runtime Smoke Test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [itermux/darling-github-actions]
+    paths:
+      - ".github/workflows/darling-runtime.yml"
+      - "docs/DARLING_RUNTIME.md"
   pull_request:
     branches: [main]
     paths:
