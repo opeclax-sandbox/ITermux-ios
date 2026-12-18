@@ -22,9 +22,9 @@
 <span class="muted">Interactive command demo · simulated filesystem</span>
 Type <span class="good">help</span> to see available commands.
 
-<span class="prompt">~/ITermux $</span> <span class="out">help</span>
+<span class="prompt"></span> <span class="out">help</span>
 <span class="out">help  pwd  ls  cd  mkdir  touch  cat  echo  clear</span>
-<span class="prompt">~/ITermux $</span> </div><form id="cmdform" class="cmdrow"><input id="command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nhập lệnh, ví dụ: help"><button class="btn" type="submit">Run</button></form><div class="hint" style="margin-top:9px">Thử: <a href="#" data-cmd="help">help</a> · <a href="#" data-cmd="pwd">pwd</a> · <a href="#" data-cmd="ls">ls</a> · <a href="#" data-cmd="echo hello ITermux">echo hello ITermux</a></div></div></section>
+<span class="prompt"></span> </div><form id="cmdform" class="cmdrow"><input id="command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nhập lệnh, ví dụ: help"><button class="btn" type="submit">Run</button></form><div class="hint" style="margin-top:9px">Thử: <a href="#" data-cmd="help">help</a> · <a href="#" data-cmd="pwd">pwd</a> · <a href="#" data-cmd="ls">ls</a> · <a href="#" data-cmd="echo hello ITermux">echo hello ITermux</a></div></div></section>
 <section id="files" class="card pane hide"><div class="cardhead"><strong>FILES</strong><span class="status">~/ITermux</span></div><div class="screen"><div class="grid" id="filelist"><div class="file"><span class="ico">📁</span><div><strong>Documents</strong><small>Folder · local demo</small></div></div><div class="file"><span class="ico">📁</span><div><strong>Projects</strong><small>Folder · local demo</small></div></div><div class="file"><span class="ico">📄</span><div><strong>README.txt</strong><small>Text file · 1.2 KB</small></div></div><div class="file"><span class="ico">📄</span><div><strong>notes.txt</strong><small>Text file · 248 B</small></div></div></div><p class="hint">Danh sách minh họa. Bản preview chưa truy cập tệp trên iPhone.</p></div></section>
 <section id="connections" class="card pane hide"><div class="cardhead"><strong>SSH CONNECTIONS</strong><span class="status">○ Not connected</span></div><div class="screen"><div class="field"><label>HOST</label><input placeholder="ssh.example.com" disabled></div><div class="grid"><div class="field"><label>PORT</label><input value="22" disabled></div><div class="field"><label>USERNAME</label><input placeholder="username" disabled></div></div><div class="field"><label>AUTHENTICATION</label><input value="Password / SSH key (UI preview)" disabled></div><button class="btn secondary" disabled>Connect (preview only)</button><p class="hint">Kết nối thật cần máy chủ SSH, xác minh host fingerprint và thông tin đăng nhập. Không nhập mật khẩu thật vào bản demo này.</p></div></section>
 <section id="settings" class="card pane hide"><div class="cardhead"><strong>SETTINGS</strong><span class="status">Preview build</span></div><div class="screen"><div class="file"><span class="ico">⌨️</span><div><strong>Keyboard</strong><small>Terminal input preview</small></div></div><div class="file" style="margin-top:10px"><span class="ico">🛡️</span><div><strong>Security</strong><small>Host-key pinning planned in native app</small></div></div><div class="file" style="margin-top:10px"><span class="ico">ℹ️</span><div><strong>About ITermux</strong><small>Native iOS app · development preview</small></div></div></div></section>
@@ -32,8 +32,48 @@ Type <span class="good">help</span> to see available commands.
 </main>
 <script>
 const $=s=>document.querySelector(s);const tabs=[...document.querySelectorAll('.tab')];tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-selected',String(x===b)));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('hide',p.id!==b.dataset.tab));}));
-const term=$('#term');let cwd='~',dirs=['Documents','Projects'],files=['README.txt','notes.txt'];function line(t,cls='out'){const s=document.createElement('span');s.className=cls;s.textContent=t+'\n';term.append(s);term.scrollTop=term.scrollHeight;}
-function prompt(){const p=document.createElement('span');p.className='prompt';p.textContent=cwd+' $ ';term.append(p);}
-function run(raw){const v=raw.trim();if(!v)return;line(v,'muted');const [c,...a]=v.split(' ');const arg=a.join(' ');switch(c){case'help':line('help pwd ls cd mkdir touch cat echo clear');break;case'pwd':line('/ITermux/Documents'+(cwd==='~'?'':'/'+cwd));break;case'ls':line([...dirs.map(x=>x+'/'),...files].join('   ')||'(empty)');break;case'cd':if(!arg||arg==='~'||arg==='/')cwd='~';else if(dirs.includes(arg.replace(/\/$/,'')))cwd=arg.replace(/\/$/,'');else line('cd: no such directory: '+arg,'muted');break;case'mkdir':if(arg&&!dirs.includes(arg)){dirs.push(arg);line('created directory: '+arg,'good')}else line('mkdir: provide a new directory name');break;case'touch':if(arg&&!files.includes(arg)){files.push(arg);line('created file: '+arg,'good')}else line('touch: provide a new file name');break;case'echo':line(arg);break;case'cat':line(files.includes(arg)?(arg==='README.txt'?'Welcome to ITermux.':'Your local notes.'):'cat: file not found: '+arg);break;case'clear':term.textContent='';break;default:line('command not found: '+c+' (try help)','muted');}prompt();}
+const term=$('#term');
+function directory(path,files=[]){return {path,dirs:new Map(),files:new Set(files)};}
+const root=directory('/ITermux',['README.txt','notes.txt']);
+for(const name of ['Documents','Projects'])root.dirs.set(name,directory(root.path+'/'+name));
+let cwd=root;
+
+function line(t,cls='out'){const s=document.createElement('span');s.className=cls;s.textContent=t+'\n';term.append(s);term.scrollTop=term.scrollHeight;}
+function promptText(){return '~'+cwd.path+' $';}
+term.querySelectorAll('.prompt').forEach(p=>{p.textContent=promptText();});
+function prompt(){const p=document.createElement('span');p.className='prompt';p.textContent=promptText()+' ';term.append(p);}
+
+function run(raw){
+  const v=raw.trim();if(!v)return;
+  line(v,'muted');
+  const [c,...a]=v.split(' ');const arg=a.join(' ');
+  switch(c){
+    case'help':line('help pwd ls cd mkdir touch cat echo clear');break;
+    case'pwd':line(cwd.path);break;
+    case'ls':line([...Array.from(cwd.dirs.keys(),name=>name+'/'),...cwd.files].join('   ')||'(empty)');break;
+    case'cd':{
+      if(!arg||arg==='~'||arg==='/')cwd=root;
+      else{
+        const next=cwd.dirs.get(arg.replace(/\/$/,''));
+        if(next)cwd=next;
+        else line('cd: no such directory: '+arg,'muted');
+      }
+      break;
+    }
+    case'mkdir':
+      if(arg&&!cwd.dirs.has(arg)){cwd.dirs.set(arg,directory(cwd.path+'/'+arg));line('created directory: '+arg,'good');}
+      else line('mkdir: provide a new directory name');
+      break;
+    case'touch':
+      if(arg&&!cwd.files.has(arg)){cwd.files.add(arg);line('created file: '+arg,'good');}
+      else line('touch: provide a new file name');
+      break;
+    case'echo':line(arg);break;
+    case'cat':line(cwd.files.has(arg)?(arg==='README.txt'?'Welcome to ITermux.':'Your local notes.'):'cat: file not found: '+arg);break;
+    case'clear':term.textContent='';break;
+    default:line('command not found: '+c+' (try help)','muted');
+  }
+  prompt();
+}
 $('#cmdform').addEventListener('submit',e=>{e.preventDefault();const i=$('#command');run(i.value);i.value='';});document.querySelectorAll('[data-cmd]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();run(a.dataset.cmd)}));
 </script></body></html>
