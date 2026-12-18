@@ -95,6 +95,7 @@
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = ITermux;
+                INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
                 INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
                 IPHONEOS_DEPLOYMENT_TARGET = 17.0;
                 MARKETING_VERSION = 0.1.0;
@@ -103,7 +104,7 @@
                 SDKROOT = iphoneos;
                 SWIFT_EMIT_LOC_STRINGS = YES;
                 SWIFT_VERSION = 6.0;
-                TARGETED_DEVICE_FAMILY = "1,2";
+                TARGETED_DEVICE_FAMILY = 1;
             };
             name = Debug;
         };
@@ -115,6 +116,7 @@
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = ITermux;
+                INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
                 INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
                 IPHONEOS_DEPLOYMENT_TARGET = 17.0;
                 MARKETING_VERSION = 0.1.0;
@@ -123,7 +125,7 @@
                 SDKROOT = iphoneos;
                 SWIFT_EMIT_LOC_STRINGS = YES;
                 SWIFT_VERSION = 6.0;
-                TARGETED_DEVICE_FAMILY = "1,2";
+                TARGETED_DEVICE_FAMILY = 1;
             };
             name = Release;
         };

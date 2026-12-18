@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - itermux/github-pages-preview
+      - main
     paths:
       - "preview/**"
       - ".github/workflows/deploy-pages-preview.yml"
