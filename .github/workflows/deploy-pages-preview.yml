@@ -3,6 +3,7 @@ name: Deploy ITermux GitHub Pages Preview
 on:
   push:
     branches:
+      - itermux/github-pages-preview
       - main
     paths:
       - "preview/**"
