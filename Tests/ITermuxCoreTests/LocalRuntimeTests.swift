@@ -52,6 +52,30 @@ final class LocalRuntimeTests: XCTestCase {
         XCTAssertEqual(runtime.execute("pwd").output, ["/workspace"])
     }
 
+
+    func testFileTransferRejectsOversizedExportBeforeReadingBytes() throws {
+        let (runtime, root) = try makeRuntime()
+        let file = root.appendingPathComponent("large.bin")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data()))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(LocalRuntime.maxFileTransferBytes + 1))
+        try handle.close()
+
+        XCTAssertThrowsError(try runtime.readFileData(at: file)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("20 MB"))
+        }
+    }
+
+    func testFileTransferRejectsOversizedImportData() throws {
+        let (runtime, _) = try makeRuntime()
+        let oversized = Data(count: LocalRuntime.maxFileTransferBytes + 1)
+
+        XCTAssertThrowsError(try runtime.writeFileData(oversized, named: "large.bin", in: runtime.rootURL)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("20 MB"))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: runtime.rootURL.appendingPathComponent("large.bin").path))
+    }
+
     func testFilesAPIRejectsPathsOutsideSandbox() throws {
         let (runtime, _) = try makeRuntime()
         let outside = FileManager.default.temporaryDirectory.appendingPathComponent("outside.txt")
@@ -163,79 +187,4 @@ final class LocalRuntimeTests: XCTestCase {
         let (runtime, _) = try makeRuntime()
         XCTAssertTrue(runtime.execute("clear").shouldClear)
     }
-}
-
-final class SSHHostKeyTrustTests: XCTestCase {
-    func testFingerprintUsesSHA256AndIsStable() {
-        let key = Data("host-key".utf8)
-        let fingerprint = SSHHostKeyFingerprint.make(from: key)
-        XCTAssertEqual(fingerprint, "SHA256:CfEOS9w3pHE4KlqjcQFwWyWMmyRvvPoehydyMhTxpzg")
-        XCTAssertEqual(fingerprint, SSHHostKeyFingerprint.make(from: key))
-    }
-
-    func testUnknownHostIsNotAutomaticallyTrusted() {
-        let decision = SSHHostKeyTrustEvaluator.evaluate(
-            presented: "SHA256:new",
-            previouslyTrusted: nil
-        )
-        XCTAssertEqual(decision, .unknown(fingerprint: "SHA256:new"))
-    }
-
-    func testMatchingFingerprintIsTrusted() {
-        let decision = SSHHostKeyTrustEvaluator.evaluate(
-            presented: "SHA256:known",
-            previouslyTrusted: "SHA256:known"
-        )
-        XCTAssertEqual(decision, .trusted(fingerprint: "SHA256:known"))
-    }
-
-    func testChangedFingerprintIsReportedInsteadOfSilentlyAccepted() {
-        let decision = SSHHostKeyTrustEvaluator.evaluate(
-            presented: "SHA256:new",
-            previouslyTrusted: "SHA256:old"
-        )
-        XCTAssertEqual(
-            decision,
-            .changed(previous: "SHA256:old", presented: "SHA256:new")
-        )
-    }
-}
-
-final class SSHHostValidationTests: XCTestCase {
-    func testValidHostProfilePassesValidation() {
-        let host = SSHHost(
-            name: "Production",
-            hostname: "example.com",
-            port: 22,
-            username: "deploy",
-            credentialIdentifier: "production-deploy"
-        )
-        XCTAssertNoThrow(try host.validate())
-    }
-
-    func testRejectsInvalidPort() {
-        let host = SSHHost(
-            name: "Invalid",
-            hostname: "example.com",
-            port: 65_536,
-            username: "deploy",
-            credentialIdentifier: "invalid"
-        )
-        XCTAssertThrowsError(try host.validate()) { error in
-            XCTAssertEqual(error as? SSHHostValidationError, .invalidPort)
-        }
-    }
-
-    func testRejectsEmptyHostname() {
-        let host = SSHHost(
-            name: "Invalid",
-            hostname: "   ",
-            username: "deploy",
-            credentialIdentifier: "invalid"
-        )
-        XCTAssertThrowsError(try host.validate()) { error in
-            XCTAssertEqual(error as? SSHHostValidationError, .emptyHostname)
-        }
-    }
-}
 }

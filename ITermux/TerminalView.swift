@@ -4,15 +4,8 @@ import ITermuxCore
 private enum TerminalWorkspaceTab: String, CaseIterable, Identifiable {
     case console = "Console"
     case session = "Session"
-
     var id: String { rawValue }
-
-    var symbol: String {
-        switch self {
-        case .console: return "terminal"
-        case .session: return "info.circle"
-        }
-    }
+    var symbol: String { self == .console ? "terminal" : "info.circle" }
 }
 
 struct TerminalView: View {
@@ -21,148 +14,113 @@ struct TerminalView: View {
     @State private var selectedTab: TerminalWorkspaceTab = .console
 
     private let accent = Color(red: 0.36, green: 0.92, blue: 0.56)
-    private let terminalBackground = Color(red: 0.035, green: 0.047, blue: 0.055)
-    private let panelBackground = Color(red: 0.075, green: 0.09, blue: 0.10)
+    private let background = Color(red: 0.035, green: 0.047, blue: 0.055)
+    private let panel = Color(red: 0.075, green: 0.09, blue: 0.10)
 
     var body: some View {
         VStack(spacing: 0) {
             header
-
             workspaceTabs
-                .padding(.horizontal, 14)
-                .padding(.top, 12)
-                .padding(.bottom, 10)
-                .background(panelBackground)
-
             Group {
                 switch selectedTab {
-                case .console:
-                    consoleOutput
-                case .session:
-                    sessionOverview
+                case .console: consoleOutput
+                case .session: sessionOverview
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(terminalBackground)
-
+            .background(background)
             commandBar
             shortcutBar
         }
-        .background(terminalBackground)
+        .background(background)
         .preferredColorScheme(.dark)
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(accent.opacity(0.13))
-                    .frame(width: 38, height: 38)
-                Image(systemName: "terminal.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(accent)
-            }
-
+            Image(systemName: "terminal.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 3) {
-                Text("ITermux")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                Text("ITermux").font(.system(size: 17, weight: .bold))
                 Text("LOCAL DEVELOPMENT")
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(.secondary)
+                    .tracking(1.1).foregroundStyle(.secondary)
             }
-
             Spacer()
-
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(accent)
-                    .frame(width: 6, height: 6)
-                Text("Offline")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(accent)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(accent.opacity(0.10), in: Capsule())
-            .accessibilityLabel("Local runtime offline mode")
+            Label("Offline", systemImage: "circle.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(accent)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(panelBackground)
+        .padding(16)
+        .background(panel)
     }
 
     private var workspaceTabs: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             ForEach(TerminalWorkspaceTab.allCases) { tab in
                 Button {
                     selectedTab = tab
-                    if tab == .console {
-                        inputFocused = false
-                    }
+                    inputFocused = false
                 } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(tab.rawValue)
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(selectedTab == tab ? .white : .secondary)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 9)
-                    .background {
-                        if selectedTab == tab {
-                            Capsule().fill(Color.white.opacity(0.10))
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        if selectedTab == tab {
-                            Capsule()
-                                .fill(accent)
-                                .frame(height: 2)
-                                .padding(.horizontal, 10)
-                                .offset(y: 7)
-                        }
-                    }
+                    Label(tab.rawValue, systemImage: tab.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selectedTab == tab ? .white : .secondary)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(selectedTab == tab ? Color.white.opacity(0.12) : .clear)
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.18), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            .background(Color(uiColor: .secondarySystemBackground))
-
-            SwiftTermSurface(lines: engine.lines)
-                .background(Color.black)
-                .accessibilityLabel("Terminal emulator output")
-
-            HStack(spacing: 8) {
-                Text("›").font(.system(.title2, design: .monospaced, weight: .bold)).foregroundStyle(.green)
-                TextField("Enter command…", text: $engine.input)
-                    .font(.system(size: 14, design: .monospaced))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .focused($inputFocused)
-                    .onSubmit { engine.submit() }
-                    .accessibilityLabel("Terminal command")
-                Button(action: engine.submit) {
-                    Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(.green)
-                }
-                .padding(13)
-                .background(panelBackground, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .padding(16)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(panel)
+    }
+
+    private var consoleOutput: some View {
+        SwiftTermSurface(lines: engine.lines)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(.black)
+            .accessibilityLabel("Terminal emulator output")
+    }
+
+    private var sessionOverview: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("SESSION STATUS")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(1.2).foregroundStyle(.secondary)
+            statusRow("Runtime", value: "Local sandbox")
+            statusRow("Connection", value: "Offline")
+            statusRow("Working directory", value: engine.runtime.currentDirectory.path)
+            statusRow("SSH", value: "Not connected")
+            Spacer()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(background)
+    }
+
+    private func statusRow(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title.uppercased())
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(.white)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .overlay(Rectangle().stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 
     private var commandBar: some View {
         HStack(spacing: 10) {
-            Text("›")
-                .font(.system(size: 22, weight: .bold, design: .monospaced))
-                .foregroundStyle(accent)
-
+            Text("›").font(.system(size: 22, weight: .bold, design: .monospaced)).foregroundStyle(accent)
             TextField("Enter command…", text: $engine.input)
                 .font(.system(size: 14, design: .monospaced))
                 .textInputAutocapitalization(.never)
@@ -171,23 +129,16 @@ struct TerminalView: View {
                 .focused($inputFocused)
                 .onSubmit { engine.submit() }
                 .accessibilityLabel("Terminal command")
-
             Button(action: engine.submit) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 27))
-                    .foregroundStyle(accent)
+                Image(systemName: "arrow.up.square")
+                    .font(.system(size: 24)).foregroundStyle(accent)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Run command")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(panelBackground)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 1)
-        }
+        .padding(14)
+        .background(panel)
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
     }
 
     private var shortcutBar: some View {
@@ -200,45 +151,19 @@ struct TerminalView: View {
             keyButton("ls") { engine.insert("ls ") }
             keyButton("pwd") { engine.insert("pwd") }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 9)
-        .background(panelBackground)
-    }
-
-    private func metricCard(title: String, value: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(accent)
-            Text(value)
-                .font(.system(size: 21, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-            Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(13)
-        .background(panelBackground, in: RoundedRectangle(cornerRadius: 13))
-    }
-
-    private func color(for kind: TerminalLine.Kind) -> Color {
-        switch kind {
-        case .normal: return Color(white: 0.86)
-        case .command: return accent
-        case .error: return .red
-        case .success: return Color(red: 0.45, green: 0.9, blue: 0.55)
-        }
+        .padding(9)
+        .background(panel)
     }
 
     private func keyButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(title == "CANCEL" ? Color.orange : Color.white.opacity(0.82))
+                .foregroundStyle(title == "CANCEL" ? .orange : .white.opacity(0.85))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
+                .background(Color.white.opacity(0.07))
+                .overlay(Rectangle().stroke(Color.white.opacity(0.14), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
